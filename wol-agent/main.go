@@ -17,6 +17,7 @@ import (
 
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
+	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/net"
 )
@@ -24,10 +25,11 @@ import (
 var startTime = time.Now()
 
 type StatusResponse struct {
-	Online   bool   `json:"online"`
-	Hostname string `json:"hostname"`
-	OS       string `json:"os"`
-	Uptime   int64  `json:"uptime"`
+	Online           bool   `json:"online"`
+	Hostname         string `json:"hostname"`
+	OS               string `json:"os"`
+	Uptime           int64  `json:"uptime"`
+	SystemUptimeSecs int64  `json:"system_uptime_secs,omitempty"`
 }
 
 type ActionResponse struct {
@@ -99,6 +101,9 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 		Hostname: hostname,
 		OS:       runtime.GOOS,
 		Uptime:   int64(time.Since(startTime).Seconds()),
+	}
+	if info, err := host.Info(); err == nil && info.Uptime > 0 {
+		resp.SystemUptimeSecs = int64(info.Uptime)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
@@ -689,14 +694,37 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	port := flag.String("port", "32249", "listen port")
+	portFlag := flag.String("port", "32249", "listen port; overrides config.toml when passed explicitly")
 	flag.Parse()
+	loadAgentSettings()
+
+	port := "32249"
+	if settings.Port != "" {
+		port = settings.Port
+	}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "port" {
+			port = *portFlag
+		}
+	})
+
+	registerCommandRoutes()
 
 	http.HandleFunc("/api/v1/status", handleStatus)
 	http.HandleFunc("/api/v1/shutdown", handleShutdown)
 	http.HandleFunc("/api/v1/stats", handleStats)
 
-	addr := fmt.Sprintf(":%s", *port)
+	addr := fmt.Sprintf(":%s", port)
+	if settings.ConfigPath != "" {
+		log.Printf("config file: %s", settings.ConfigPath)
+	} else {
+		log.Printf("config file: none found, using defaults/flags")
+	}
+	if strings.TrimSpace(settings.CommandToken) != "" {
+		log.Printf("command API: enabled (bearer token configured)")
+	} else {
+		log.Printf("command API: disabled (no command_token configured)")
+	}
 	log.Printf("wol-agent listening on %s", addr)
 	if err := http.ListenAndServe(addr, nil); err != nil {
 		log.Fatalf("server error: %v", err)

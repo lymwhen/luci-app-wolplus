@@ -232,10 +232,12 @@ config macclient '<uuid>'
 
 ```
 GET  /api/v1/status
-  → 200 {"online":true,"hostname":"DESKTOP-ABC","os":"windows","uptime":3600}
+  → 200 {"online":true,"hostname":"DESKTOP-ABC","os":"windows","uptime":3600,
+         "system_uptime_secs":432000}
+  → uptime 是 Agent 进程运行时间；system_uptime_secs 是操作系统运行时间
 
 GET  /api/v1/stats
-  → 200 {"cpu":{...},"memory":{...},"gpus":[...],"disks":[...],"network":[...]}
+  → 200 {"cpu":{...},"memory":{...},"gpu":{...},"disks":[...],"network":[...]}
   → 实时硬件性能数据（CPU 型号/使用率、内存总量/DDR 类型/频率、GPU 型号/显存、
        磁盘分区/读写速率、网卡硬件描述/流量）
 
@@ -246,6 +248,57 @@ POST /api/v1/shutdown
 POST /api/v1/reboot
   → 预留，执行 shutdown /r /t 5
 ```
+
+#### App 远程命令执行 API
+
+命令由 EasyTier App 全局本地保存（`{id, name, command, mode}`），Agent 不维护命令库。
+Agent 启动时读取 exe 同目录 `config.toml` 获取 Token（命令行 `--command-token` 与环境变量
+`WOL_AGENT_COMMAND_TOKEN` 优先于文件）；未配置 Token 时命令 API 禁用（一律 401）。
+
+```toml
+# config.toml
+port = "32249"
+command_token = "<device-token>"
+```
+
+```http
+POST /api/v1/command/execute            Authorization: Bearer <device-token>
+GET  /api/v1/command/status?taskId=...  Authorization: Bearer <device-token>
+GET  /api/v1/command/tasks            Authorization: Bearer <device-token>
+POST /api/v1/command/stop             Authorization: Bearer <device-token>
+```
+
+`tasks` 返回当前存活的命令台账：
+
+```json
+{ "tasks": [ { "taskId": "task-...", "command": "ping -t x", "mode": "LONG_RUNNING",
+"pid": 1234, "startedAt": "...", "elapsedSecs": 42 } ] }
+```
+
+`stop` 请求体 `{ "taskId": "task-..." }`，对存活任务执行进程树强杀，返回 SUCCESS/FAILED。
+
+执行请求体与标准响应（字段为驼峰命名）：
+
+```json
+{ "command": "ping 127.0.0.1", "mode": "INSTANT" }
+
+{ "status": "RUNNING", "taskId": "task-a1b2c3d4" }
+{ "status": "SUCCESS", "output": "Pinging ..." }
+{ "status": "FAILED",  "error": "command exited with code 1 ..." }
+```
+
+规则：
+
+- Agent 用 Shell 执行命令字符串：Windows 经临时 .bat 以 `cmd /c` 运行（保留引号/管道/重定向语义），
+  Unix 用 `sh -c`；第一版不含黑名单与目录限制
+- INSTANT：捕获 stdout+stderr，15 秒超时后强杀整棵进程树并返回 FAILED；结果内存保留 10 分钟
+- LONG_RUNNING：以完全分离进程启动（Windows `DETACHED_PROCESS`，Unix `setsid`），Agent 退出后进程仍存活；
+  Agent 观察 3 秒宽限期——期间进程退出（如端口被占用）→ FAILED + stderr 摘要，存活 → SUCCESS
+- `/api/v1/command/execute` 本身立即返回 `RUNNING+taskId`，App 每秒轮询 `status` 直到终态
+- 无并发数量限制；台账只记录存活进程（含运行中的 INSTANT 任务），进程退出或被停止即销账
+- `command/stop` 强杀存活任务的进程树；Loading 取消仍然只停轮询、不干涉执行
+- 仅命令 API 强制 Bearer；`status`/`stats`/`shutdown` 保持无鉴权以兼容 LuCI
+- 任务状态保存在内存，不承诺跨 Agent 重启恢复（重启后查询返回 "task not found or expired"）
 
 > `stats` 端点详细字段说明见 [EasyTier 电脑性能检测功能文档](../../EasyTier/docs/电脑性能检测功能.md#agent-api)。
 
@@ -436,7 +489,23 @@ ip = "192.168.2.2"
 interface = "br-lan"
 router_ip = "192.168.2.1"
 agent_port = 32249
+command_token = "<与 Agent config.toml 一致的令牌>"
 ```
+
+`command_token` 仅用于远程命令执行 API；状态检测、关机与性能采集不需要。
+
+每台电脑的自定义命令以 TOML 内联表数组存于各自的 `[[device]]` 块内（App 管理抽屉自动读写，
+手工编辑亦可；命令内含引号/反斜杠时按 TOML 基础字符串转义）：
+
+```toml
+commands = [
+  { name = "重启资源管理器", command = "taskkill /f /im explorer.exe & start explorer.exe", mode = "INSTANT" },
+  { name = "静态网站", command = "node C:\\srv\\site.js", mode = "LONG_RUNNING" },
+]
+```
+
+`mode` 为 `INSTANT` 或 `LONG_RUNNING`；无 `commands` 字段的设备显示空列表。删除设备块时命令随之消失，
+导出/导入（设置页）因命令内嵌于 devices.toml 而天然覆盖。
 
 ### EasyTier 轮询策略
 
@@ -630,6 +699,15 @@ curl -s -m 5 http://<PC_IP>:32249/api/v1/stats
 
 # 远程关机
 curl -s -m 5 -X POST http://<PC_IP>:32249/api/v1/shutdown
+
+# 执行命令（立即返回 RUNNING + taskId）
+curl -s -m 5 -X POST -H "Authorization: Bearer <command-token>" -H "Content-Type: application/json" \
+  -d "{\"command\":\"ping -n 2 127.0.0.1\",\"mode\":\"INSTANT\"}" \
+  http://<PC_IP>:32249/api/v1/command/execute
+
+# 轮询任务状态（每秒一次直到 SUCCESS/FAILED）
+curl -s -m 5 -H "Authorization: Bearer <command-token>" \
+  "http://<PC_IP>:32249/api/v1/command/status?taskId=<task_id>"
 ```
 
 ### Luci 接口测试

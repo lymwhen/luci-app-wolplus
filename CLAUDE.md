@@ -86,10 +86,28 @@ upx --best wol-agent.exe                       # ~1.5MB（可选）
 ### API
 
 ```
-GET  /api/v1/status    → 200 {"online":true,"hostname":"DESKTOP-XX","os":"windows","uptime":3600}
-POST /api/v1/shutdown  → 200 {"success":true,"action":"shutdown","delay":5,"message":"..."}
-                        → 执行 shutdown /s /t 5
+GET  /api/v1/status    → 200 {"online":true,"hostname":"DESKTOP-XX","os":"windows",
+                              "uptime":3600,"system_uptime_secs":432000}
+GET  /api/v1/stats     → CPU/内存/GPU/磁盘/网卡实时性能
+POST /api/v1/shutdown  → 执行 shutdown /s /t 5
+
+# App 远程命令执行；命令 API 必须携带 Authorization: Bearer <command_token>
+POST /api/v1/command/execute  → body {"command":"ping 127.0.0.1","mode":"INSTANT"|"LONG_RUNNING"}
+GET  /api/v1/command/status?taskId=task-xxxx   → App 每秒轮询，直到 SUCCESS/FAILED
+GET  /api/v1/command/tasks     → {tasks:[{taskId,command,mode,pid,startedAt,elapsedSecs}]} 存活台账
+POST /api/v1/command/stop      → body {taskId}，taskkill /T /F 杀整棵进程树
 ```
+
+命令由 EasyTier App 全局本地保存（id/name/command/mode），Agent 直接执行命令字符串
+（Windows 走临时 .bat + `cmd /c`，Unix 走 `sh -c`），无黑名单、无目录限制。
+INSTANT 捕获 stdout/stderr，15 秒超时强杀整棵进程树；LONG_RUNNING 以分离进程启动，
+Agent 观察 3 秒宽限期：进程提前退出 → FAILED（附 stderr），存活 → SUCCESS，且进程
+在 Agent 退出后仍存活。无并发数量限制；台账只记录存活进程（含运行中的 INSTANT），
+进程退出/被停止即从台账销账，终态结果保留 10 分钟供 status 轮询读取。
+鉴权仅覆盖 /api/v1/command/*（401=令牌错误或未配置）；status/stats/shutdown 保持无鉴权以兼容 LuCI。
+
+**配置文件**：Agent 启动时读取 exe 同目录 `config.toml`（键：`port`、`command_token`），
+命令行参数与环境变量（`WOL_AGENT_COMMAND_TOKEN`）优先于文件。
 
 ### 安装为 Windows 服务
 
@@ -98,6 +116,10 @@ POST /api/v1/shutdown  → 200 {"success":true,"action":"shutdown","delay":5,"me
 nssm install WolAgent "C:\path\to\wol-agent.exe" --port 32249
 nssm set WolAgent Start SERVICE_AUTO_START
 nssm start WolAgent
+
+# 如需启用 App 远程命令，在 exe 同目录放 config.toml：
+#   port = "32249"
+#   command_token = "与 App devices.toml 一致的令牌"
 ```
 
 或直接运行 `install.bat`（管理员权限）。
