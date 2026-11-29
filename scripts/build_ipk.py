@@ -12,7 +12,7 @@ from datetime import datetime
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_DIR = os.path.join(PROJECT_ROOT, "build")
 PKG_NAME = "luci-app-wolplus"
-PKG_VER = "2.0"
+PKG_VER = "2.1"
 PKG_REL = datetime.now().strftime("%Y%m%d")
 PKG_ARCH = "all"
 SOURCE_DATE_EPOCH = str(int(datetime.now().timestamp()))
@@ -30,8 +30,9 @@ FILES = [
     ("root/etc/uci-defaults/luci-app-wolplus", "etc/uci-defaults/luci-app-wolplus",   0o755),
     # rpcd ACL
     ("root/usr/share/rpcd/acl.d/luci-app-wolplus.json", "usr/share/rpcd/acl.d/luci-app-wolplus.json", 0o644),
-    # CGI API (must be executable)
-    ("root/www/cgi-bin/wolplus-api",    "www/cgi-bin/wolplus-api",                    0o755),
+    # rapi CGI (must be executable) + session login helper
+    ("root/www/cgi-bin/rapi",                    "www/cgi-bin/rapi",                           0o755),
+    ("root/usr/share/wolplus/wol-rdp-login.py",  "usr/share/wolplus/wol-rdp-login.py",         0o755),
 ]
 
 
@@ -45,7 +46,7 @@ def build_control_tar():
             f"Package: {PKG_NAME}\n"
             f"Version: {PKG_VER}-{PKG_REL}\n"
             f"Architecture: {PKG_ARCH}\n"
-            f"Depends: libc, etherwake, curl\n"
+            f"Depends: libc, etherwake, curl, lua-cjson\n"
             f"Maintainer: sundaqiang\n"
             f"SourceDateEpoch: {SOURCE_DATE_EPOCH}\n"
             f"Description: LuCI support for WolPlus - Wake-on-LAN with status detection and remote shutdown\n"
@@ -60,7 +61,9 @@ def build_control_tar():
             "#!/bin/sh\n"
             '[ "${IPKG_NO_SCRIPT}" = "1" ] && exit 0\n'
             '[ -n "${IPKG_INSTROOT}" ] && exit 0\n'
-            "chmod 755 /www/cgi-bin/wolplus-api 2>/dev/null\n"
+            "chmod 755 /www/cgi-bin/rapi 2>/dev/null\n"
+            "rm -f /www/cgi-bin/wolplus-api 2>/dev/null\n"
+            "if ! uci -q get wolplus.main; then uci -q set wolplus.main=api; uci -q commit wolplus; fi\n"
             "if ! uci -q get uhttpd.main.interpreter | grep -q '\\.lua=/usr/bin/lua'; then\n"
             "\tuci -q add_list uhttpd.main.interpreter='.lua=/usr/bin/lua'\n"
             "\tuci commit uhttpd\n"
@@ -87,6 +90,7 @@ def build_control_tar():
 def build_data_tar():
     """Build data.tar.gz bytes with all package files."""
     buf = io.BytesIO()
+    seen_dirs = set()
     with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.GNU_FORMAT) as tar:
         for src_rel, dst_path, perms in FILES:
             src = os.path.join(PROJECT_ROOT, src_rel)
@@ -98,6 +102,19 @@ def build_data_tar():
                 content = fh.read()
 
             arcname = "./" + dst_path.replace("\\", "/")
+
+            # ensure parent directory entries exist (opkg does not mkdir -p)
+            parts = arcname.strip("./").split("/")
+            for i in range(1, len(parts)):
+                d = "./" + "/".join(parts[:i]) + "/"
+                if d not in seen_dirs:
+                    seen_dirs.add(d)
+                di = tarfile.TarInfo(d)
+                di.type = tarfile.DIRTYPE
+                di.mode = 0o755
+                di.uid = 0; di.gid = 0
+                di.uname = "root"; di.gname = "root"
+                tar.addfile(di)
 
             ti = tarfile.TarInfo(arcname)
             ti.size = len(content)
@@ -155,3 +172,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

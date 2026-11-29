@@ -37,6 +37,11 @@ local function ip_hints(cb)
     end
 end
 ip_hints(function(label, ip) nolimit_ip:value(label, ip) end)
+----- agent token (bearer for wol-agent api)
+tokopt = e:option(Value, "token", translate("Agent Token"))
+tokopt.optional = true
+tokopt.rmempty = true
+
 ----- wake device
 btn = e:option(Button, "_awake", translate("Operate"))
 btn.inputtitle = translate("Awake")
@@ -55,5 +60,11 @@ function e.create(e, t)
     t = uuid
     TypedSection.create(e, t)
 end
+
+---- app api settings (rtoken used by /cgi-bin/rapi)
+apisec = t:section(NamedSection, "main", "api", translate("App API"))
+rtopt = apisec:option(Value, "rtoken", translate("App API Token"))
+rtopt.optional = true
+rtopt.rmempty = true
 
 return t

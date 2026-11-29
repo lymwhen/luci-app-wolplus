@@ -11,7 +11,8 @@ uci:foreach("wolplus", "macclient", function(s)
             macaddr = s.macaddr or "",
             maceth = s.maceth or "",
             ipaddr = s.ipaddr or "",
-            order = tonumber(s.order) or 0
+            order = tonumber(s.order) or 0,
+            token = s.token or ""
         }
     end
 end)
@@ -354,10 +355,29 @@ nssm start WolAgent</pre>
                     <% end %>
                     <input type="text" id="f-ip" placeholder="192.168.1.100" autocomplete="off">
                 </div>
+                <div class="md-field">
+                    <label><%:Agent Token%></label>
+                    <input type="text" id="f-token" placeholder="<%:wol-agent token (optional)%>" autocomplete="off">
+                </div>
             </div>
             <div class="md-add-actions">
                 <button type="button" class="md-btn md-btn--flat" onclick="toggleAdd()"><%:Cancel%></button>
                 <button type="button" class="md-btn md-btn--primary" id="btn-add-device" onclick="doAdd()"><%:Add%></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="md-card" style="margin-bottom:12px;">
+        <div class="md-add-header" onclick="toggleRapi()">
+            <span class="md-add-icon">!</span>
+            <span class="md-add-title"><%:App API Token%></span>
+            <span class="md-add-toggle" id="rapi-toggle">&#9660;</span>
+        </div>
+        <div id="rapi-body" style="display:none;padding:0 16px 14px;">
+            <p style="font-size:12px;color:var(--md-text-secondary);margin:4px 0 8px;"><%:Must match rtoken of [[router]] in app devices.toml%></p>
+            <div class="md-field"><input type="text" id="f-rtoken" placeholder="rtoken" autocomplete="off"></div>
+            <div style="margin-top:10px;text-align:right;">
+                <button type="button" class="md-btn md-btn--primary" onclick="saveRapiToken()"><%:Save%></button>
             </div>
         </div>
     </div>
@@ -370,7 +390,7 @@ nssm start WolAgent</pre>
         </div>
         <% end %>
         <% for _, d in ipairs(devices) do %>
-        <div class="md-card md-device-card" id="card-<%=d.section%>" data-section="<%=d.section%>">
+        <div class="md-card md-device-card" id="card-<%=d.section%>" data-section="<%=d.section%>" data-token="<%=luci.util.pcdata(d.token)%>">
             <div class="md-status">
                 <span class="status-dot status-offline" id="dot-<%=d.section%>"></span>
             </div>
@@ -386,6 +406,7 @@ nssm start WolAgent</pre>
                     <div class="md-dropdown" id="menu-<%=d.section%>">
                         <button onclick="moveUp('<%=d.section%>')"><span class="dd-icon">↑</span> <%:Move Up%></button>
                         <button onclick="moveDown('<%=d.section%>')"><span class="dd-icon">↓</span> <%:Move Down%></button>
+                        <button onclick="editToken('<%=d.section%>')"><span class="dd-icon">#</span> <%:Agent Token%></button>
                         <button class="delete-item" onclick="doDelete(this)" data-section="<%=d.section%>"><span class="dd-icon">✕</span> <%:Delete%></button>
                     </div>
                 </div>
@@ -424,6 +445,9 @@ var addUrl    = '<%=url([[admin]], [[services]], [[wolplus]], [[add]])%>';
 var deleteUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[delete]])%>';
 var moveUpUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[move_up]])%>';
 var moveDownUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[move_down]])%>';
+var setTokenUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[set_token]])%>';
+var getRapiTokenUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[get_rapi_token]])%>';
+var setRapiTokenUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[set_rapi_token]])%>';
 var g_waking = {};      // section -> true
 var g_shutting = {};    // section -> true
 var g_wakeTimer = {};
@@ -606,6 +630,7 @@ function doAdd() {
         + '&macaddr=' + encodeURIComponent(mac)
         + '&maceth=' + encodeURIComponent(eth)
         + '&ipaddr=' + encodeURIComponent(ip)
+        + '&agent_token=' + encodeURIComponent(document.getElementById('f-token').value.trim())
         + '&token=' + encodeURIComponent(token);
 
     var xhr = new XHR();
@@ -617,6 +642,7 @@ function doAdd() {
                 document.getElementById('f-name').value = '';
                 document.getElementById('f-mac').value = '';
                 document.getElementById('f-ip').value = '';
+                document.getElementById('f-token').value = '';
                 toggleAdd();
                 toast('<%:Device added%>');
                 pollOne(r.section);
@@ -653,6 +679,7 @@ function addCard(section, name, ip) {
         '<div class="md-dropdown" id="menu-' + section + '">' +
         '<button onclick="moveUp(\'' + section + '\')"><span class="dd-icon">↑</span> <%:Move Up%></button>' +
         '<button onclick="moveDown(\'' + section + '\')"><span class="dd-icon">↓</span> <%:Move Down%></button>' +
+        '<button onclick="editToken(\'' + section + '\')"><span class="dd-icon">#</span> <%:Agent Token%></button>' +
         '<button class="delete-item" onclick="doDelete(this)" data-section="' + section + '"><span class="dd-icon">✕</span> <%:Delete%></button>' +
         '</div>' +
         '</div>' +
@@ -767,7 +794,51 @@ function clearShutting(section) {
 
 // Init
 window.addEventListener('load', function() {
-    setTimeout(pollAll, 800);
+    function toggleRapi() {
+    var b = document.getElementById('rapi-body');
+    var t = document.getElementById('rapi-toggle');
+    var open = b.style.display === 'none';
+    b.style.display = open ? 'block' : 'none';
+    if (t) t.style.transform = open ? 'rotate(180deg)' : '';
+}
+function editToken(section) {
+    var card = document.getElementById('card-' + section);
+    var cur = card ? (card.getAttribute('data-token') || '') : '';
+    var v = window.prompt('<%:Agent Token (leave empty to clear)%>', cur);
+    if (v === null) return;
+    v = v.trim();
+    var xhr = new XHR();
+    xhr.post(setTokenUrl + '/' + section + '?agent_token=' + encodeURIComponent(v) + '&token=' + encodeURIComponent(token), null, function(x) {
+        try {
+            var r = JSON.parse(x.responseText);
+            if (r.success) { if (card) card.setAttribute('data-token', v); toast('<%:Token saved%>'); }
+            else toast('<%:Save failed%>');
+        } catch (e) { toast('<%:Save failed%>'); }
+    });
+}
+function loadRapiToken() {
+    var xhr = new XHR();
+    xhr.post(getRapiTokenUrl, null, function(x) {
+        try {
+            var r = JSON.parse(x.responseText);
+            var el = document.getElementById('f-rtoken');
+            if (el) el.value = r.rtoken || '';
+        } catch (e) { }
+    });
+}
+function saveRapiToken() {
+    var el = document.getElementById('f-rtoken');
+    var val = el ? (el.value || '').trim() : '';
+    var xhr = new XHR();
+    xhr.post(setRapiTokenUrl, 'rtoken=' + encodeURIComponent(val), function(x) {
+        try {
+            var r = JSON.parse(x.responseText);
+            toast(r.success ? '<%:Token saved%>' : '<%:Save failed%>');
+        } catch (e) { toast('<%:Save failed%>'); }
+    });
+}
+loadRapiToken();
+setTimeout(pollAll, 800);
     g_pollTimer = setInterval(pollAll, 30000);
 });
 

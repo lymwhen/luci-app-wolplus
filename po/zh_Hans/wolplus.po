@@ -117,3 +117,24 @@ msgstr "操作"
 
 msgid "Please [Save & Apply] your changes first"
 msgstr "请先保存并应用您的设置"
+
+msgid "Agent Token"
+msgstr "Agent 令牌"
+
+msgid "wol-agent token (optional)"
+msgstr "wol-agent 令牌（可选）"
+
+msgid "Agent Token (leave empty to clear)"
+msgstr "Agent 令牌（留空清除）"
+
+msgid "Token saved"
+msgstr "令牌已保存"
+
+msgid "Save failed"
+msgstr "保存失败"
+
+msgid "App API Token"
+msgstr "App API 令牌"
+
+msgid "Must match rtoken of [[router]] in app devices.toml"
+msgstr "必须与 App devices.toml 中 [[router]] 的 rtoken 保持一致"

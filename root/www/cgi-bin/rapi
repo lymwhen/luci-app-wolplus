@@ -1,0 +1,147 @@
+#!/usr/bin/lua
+-- wolplus rapi: token-authenticated JSON API for the EasyTier app.
+-- Routed under http://<router>/cgi-bin/rapi/v1/<endpoint> (PATH_INFO).
+-- Auth:   Authorization: Bearer <rtoken>
+--         rtoken = uci get wolplus.main.rtoken   (section: config api 'main')
+-- Endpoints:
+--   GET  /v1/status          -> {online, service, version, devices}
+--   POST /v1/wake            {mac, iface}          send magic packet
+--   POST /v1/session/create  {ip, user, pass, wait} start headless RDP login
+--                              (creates/revives an interactive user session)
+
+local cjson = require "cjson.safe"
+local uci = require "uci"
+local x = uci.cursor()
+
+local VERSION = "2.1"
+
+local function out(status, tbl)
+    print("Status: " .. status)
+    print("Content-Type: application/json")
+    print("")
+    print(cjson.encode(tbl))
+    os.exit(0)
+end
+
+local function consteq(a, b)
+    if type(a) ~= "string" or type(b) ~= "string" or #a == 0 or #a ~= #b then
+        return false
+    end
+    local acc = 0
+    for i = 1, #a do
+        acc = acc + math.abs(a:byte(i) - b:byte(i))
+    end
+    return acc == 0
+end
+
+local function sg(s)
+    -- shell-guard a value inside single quotes
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
+local function read_json()
+    local n = tonumber(os.getenv("CONTENT_LENGTH") or "0") or 0
+    if n <= 0 or n > 65536 then return nil end
+    local raw = io.read(n)
+    if not raw then return nil end
+    return cjson.decode(raw)
+end
+
+-- ---- auth ----
+local auth = os.getenv("HTTP_AUTHORIZATION") or ""
+local got = nil
+if auth:sub(1, 7):lower() == "bearer " then
+    got = auth:sub(8):gsub("^%s+", ""):gsub("%s+$", "")
+end
+local expected = x:get("wolplus", "main", "rtoken") or ""
+if not got or not consteq(got, expected) then
+    out("401 Unauthorized", { error = "unauthorized",
+        message = "missing or invalid bearer token (wolplus rtoken)" })
+end
+
+-- ---- routing ----
+local method = os.getenv("REQUEST_METHOD") or "GET"
+local path = os.getenv("PATH_INFO") or ""
+local api = path:match("^/v1/(.+)$")
+if not api then
+    out("404 Not Found", { error = "not_found", message = "expect /cgi-bin/rapi/v1/<endpoint>" })
+end
+
+if api == "status" then
+    local count = 0
+    x:foreach("wolplus", "macclient", function() count = count + 1 end)
+    out("200 OK", { online = true, service = "wolplus", version = VERSION, devices = count })
+
+elseif api == "wake" and method == "POST" then
+    local req = read_json() or {}
+    local mac = tostring(req.mac or ""):upper()
+    local iface = tostring(req.iface or "br-lan")
+    if not (mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$")
+        or mac:match("^%x%x%-%x%x%-%x%x%-%x%x%-%x%x%-%x%x$")) then
+        out("400 Bad Request", { success = false, message = "invalid mac" })
+    end
+    if not iface:match("^[%w%.%-]+$") then
+        out("400 Bad Request", { success = false, message = "invalid iface" })
+    end
+    local f = io.popen("/usr/bin/etherwake -D -i " .. sg(iface) .. " -b " .. sg(mac) .. " 2>&1")
+    local msg = f:read("*a") or ""
+    f:close()
+    out("200 OK", { success = true, action = "wake", mac = mac,
+        message = msg:sub(1, 200) })
+
+elseif api == "session/create" and method == "POST" then
+    local req = read_json() or {}
+    local ip = tostring(req.ip or "")
+    local user = tostring(req.user or "")
+    local pass = tostring(req["pass"] or req.password or "")
+    local wait = tonumber(req.wait or req.waitSecs or 0) or 0
+    if wait < 0 then wait = 0 end
+    if wait > 300 then wait = 300 end
+    if not ip:match("^[%d%.:[]+$") then
+        out("400 Bad Request", { success = false, message = "invalid ip" })
+    end
+    if not user:match("^[%w%.%@%$ %-]+$") then
+        out("400 Bad Request", { success = false, message = "invalid user" })
+    end
+    local script = "/usr/share/wolplus/wol-rdp-login.py"
+    local ftest = io.open(script, "r")
+    if not ftest then
+        out("500 Internal Server Error", { success = false,
+            message = "session login script missing" })
+    end
+    ftest:close()
+
+    local key = ip:gsub("[^%w]", "_")
+    local passfile = "/tmp/wol-rdp-" .. key .. ".pass"
+    local lock = "/tmp/wol-rdp-" .. key .. ".lock"
+    local logfile = "/tmp/wol-rdp-" .. key .. ".log"
+    local pf = io.open(passfile, "w")
+    if not pf then
+        out("500 Internal Server Error", { success = false, message = "cannot write passfile" })
+    end
+    pf:write(pass)
+    pf:close()
+    os.execute("chmod 600 " .. sg(passfile) .. " 2>/dev/null")
+
+    -- one concurrent login attempt per host; passfile is consumed and removed
+    local cmd = "nohup sh -c " .. sg(
+        "flock -n " .. sg(lock) .. " python3 " .. sg(script) ..
+        " --host " .. sg(ip) .. " --user " .. sg(user) ..
+        " --pass-file " .. sg(passfile) .. " --wait " .. tostring(math.floor(wait)) ..
+        " ; rm -f " .. sg(passfile)) .. " >> " .. sg(logfile) .. " 2>&1 &"
+    os.execute(cmd)
+    out("200 OK", { success = true, action = "session/create", ip = ip,
+        message = "login attempt started" })
+
+elseif api == "session/log" then
+    local key = (os.getenv("QUERY_STRING") or ""):match("ip=([%d%.:]+)") or ""
+    local ipfile = "/tmp/wol-rdp-" .. key:gsub("[^%w]", "_") .. ".log"
+    local f = io.open(ipfile, "r")
+    local tail = ""
+    if f then tail = f:read("*a") or ""; f:close() end
+    out("200 OK", { log = tail:sub(-2000) })
+
+else
+    out("405 Method Not Allowed", { error = "bad_request",
+        message = "unknown endpoint or method: " .. method .. " " .. path })
+end

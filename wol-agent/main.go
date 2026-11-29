@@ -710,9 +710,10 @@ func main() {
 
 	registerCommandRoutes()
 
-	http.HandleFunc("/api/v1/status", handleStatus)
-	http.HandleFunc("/api/v1/shutdown", handleShutdown)
-	http.HandleFunc("/api/v1/stats", handleStats)
+	http.HandleFunc("/api/v1/status", withAuth(handleStatus))
+	http.HandleFunc("/api/v1/shutdown", withAuth(handleShutdown))
+	http.HandleFunc("/api/v1/stats", withAuth(handleStats))
+	http.HandleFunc("/api/v1/session/state", withAuth(handleSessionState))
 
 	addr := fmt.Sprintf(":%s", port)
 	if settings.ConfigPath != "" {
@@ -720,13 +721,53 @@ func main() {
 	} else {
 		log.Printf("config file: none found, using defaults/flags")
 	}
-	if strings.TrimSpace(settings.CommandToken) != "" {
-		log.Printf("command API: enabled (bearer token configured)")
+	if strings.TrimSpace(settings.APIToken) != "" {
+		log.Printf("API auth: enabled (bearer token configured)")
 	} else {
-		log.Printf("command API: disabled (no command_token configured)")
+		log.Printf("API auth: no token configured - every endpoint will answer 401")
 	}
 	log.Printf("wol-agent listening on %s", addr)
 	if err := http.ListenAndServe(addr, nil); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
+}
+
+// ==================== global API auth & session state ====================
+
+// withAuth guards an HTTP handler with the configured bearer token
+// (settings.APIToken; config.toml key: token). Without a token every endpoint 401s.
+func withAuth(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !apiAuthOK(r) {
+			writeUnauthorized(w)
+			return
+		}
+		h(w, r)
+	}
+}
+
+type SessionInfo struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	User  string `json:"user"`
+	State string `json:"state"`
+}
+
+// handleSessionState reports the interactive sessions on this machine.
+// has_interactive: at least one session holds a logged-in user (active /
+// connected / disconnected) - scheduled GUI tasks can only launch there.
+func handleSessionState(w http.ResponseWriter, r *http.Request) {
+	sessions, hasInteractive, err := currentSessions()
+	if sessions == nil {
+		sessions = []SessionInfo{}
+	}
+	resp := map[string]any{
+		"sessions":        sessions,
+		"has_interactive": hasInteractive,
+	}
+	if err != nil {
+		resp["error"] = err.Error()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }

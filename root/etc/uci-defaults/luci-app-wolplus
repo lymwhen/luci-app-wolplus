@@ -7,8 +7,11 @@ uci -q batch <<-EOF >/dev/null
 	commit ucitrack
 EOF
 
-# Setup CGI endpoint for EasyTier / external clients
-chmod 755 /www/cgi-bin/wolplus-api 2>/dev/null
+# Setup rapi CGI endpoint for EasyTier / external clients
+chmod 755 /www/cgi-bin/rapi 2>/dev/null
+rm -f /www/cgi-bin/wolplus-api 2>/dev/null
+# ensure api section exists for rtoken
+if ! uci -q get wolplus.main; then uci -q set wolplus.main=api; uci -q commit wolplus; fi
 
 # Register .lua CGI interpreter in uhttpd (idempotent: only add if missing)
 if ! uci -q get uhttpd.main.interpreter | grep -q '\.lua=/usr/bin/lua'; then

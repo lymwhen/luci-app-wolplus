@@ -20,18 +20,18 @@ import (
 
 // ==================== agent configuration (config.toml) ====================
 
-const commandTokenEnv = "WOL_AGENT_COMMAND_TOKEN"
+const apiTokenEnv = "WOL_AGENT_TOKEN"
 
 var (
-	commandTokenFlag = flag.String("command-token", os.Getenv(commandTokenEnv),
-		"Bearer token required by the command API; overrides the value from the config file")
+	apiTokenFlag = flag.String("token", os.Getenv(apiTokenEnv),
+		"Bearer token required by the whole agent API; overrides the value from the config file")
 	configPathFlag = flag.String("config", "",
 		"path to the agent config file (default: config.toml next to the executable)")
 )
 
 type agentSettings struct {
 	Port         string
-	CommandToken string
+	APIToken string
 	ConfigPath   string
 }
 
@@ -90,11 +90,11 @@ func loadAgentSettings() {
 		values := parseFlatToml(raw)
 		settings.ConfigPath = path
 		settings.Port = strings.TrimSpace(values["port"])
-		settings.CommandToken = strings.TrimSpace(values["command_token"])
+		settings.APIToken = strings.TrimSpace(values["token"])
 		break
 	}
-	if fromFlag := strings.TrimSpace(*commandTokenFlag); fromFlag != "" {
-		settings.CommandToken = fromFlag
+	if fromFlag := strings.TrimSpace(*apiTokenFlag); fromFlag != "" {
+		settings.APIToken = fromFlag
 	}
 }
 
@@ -563,8 +563,8 @@ func armLongRunningGrace(out *commandOutput, taskID string) {
 
 // ==================== HTTP handlers ====================
 
-func commandAuthOK(r *http.Request) bool {
-	expected := settings.CommandToken
+func apiAuthOK(r *http.Request) bool {
+	expected := settings.APIToken
 	if strings.TrimSpace(expected) == "" {
 		return false
 	}
@@ -587,10 +587,10 @@ func writeCommandFailed(w http.ResponseWriter, message string) {
 	writeCommandJSON(w, http.StatusOK, commandResponse{Status: "FAILED", Error: message})
 }
 
-func writeCommandUnauthorized(w http.ResponseWriter) {
+func writeUnauthorized(w http.ResponseWriter) {
 	message := "missing or invalid bearer token"
-	if strings.TrimSpace(settings.CommandToken) == "" {
-		message = "command API disabled: no command_token configured on the agent"
+	if strings.TrimSpace(settings.APIToken) == "" {
+		message = "API disabled: no token configured on the agent"
 	}
 	writeCommandJSON(w, http.StatusUnauthorized, map[string]string{
 		"error":   "unauthorized",
@@ -603,8 +603,8 @@ func handleCommandExecute(w http.ResponseWriter, r *http.Request) {
 		writeCommandJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use POST"})
 		return
 	}
-	if !commandAuthOK(r) {
-		writeCommandUnauthorized(w)
+	if !apiAuthOK(r) {
+		writeUnauthorized(w)
 		return
 	}
 	var req struct {
@@ -660,8 +660,8 @@ func handleCommandStatus(w http.ResponseWriter, r *http.Request) {
 		writeCommandJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET"})
 		return
 	}
-	if !commandAuthOK(r) {
-		writeCommandUnauthorized(w)
+	if !apiAuthOK(r) {
+		writeUnauthorized(w)
 		return
 	}
 	taskID := strings.TrimSpace(r.URL.Query().Get("taskId"))
@@ -682,8 +682,8 @@ func handleCommandTasks(w http.ResponseWriter, r *http.Request) {
 		writeCommandJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET"})
 		return
 	}
-	if !commandAuthOK(r) {
-		writeCommandUnauthorized(w)
+	if !apiAuthOK(r) {
+		writeUnauthorized(w)
 		return
 	}
 	writeCommandJSON(w, http.StatusOK, map[string]any{"tasks": commands.live()})
@@ -694,8 +694,8 @@ func handleCommandStop(w http.ResponseWriter, r *http.Request) {
 		writeCommandJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use POST"})
 		return
 	}
-	if !commandAuthOK(r) {
-		writeCommandUnauthorized(w)
+	if !apiAuthOK(r) {
+		writeUnauthorized(w)
 		return
 	}
 	var req struct {

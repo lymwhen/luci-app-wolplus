@@ -1,6 +1,15 @@
 module("luci.controller.wolplus", package.seeall)
 local x = luci.model.uci.cursor()
 
+local function auth_hdr(token)
+    -- shell-safe single-quoted Authorization header for curl
+    if token and token ~= "" then
+        local safe = tostring(token):gsub("'", "'\\''")
+        return "-H '" .. "Authorization: Bearer " .. safe .. "' "
+    end
+    return ""
+end
+
 function index()
     if not nixio.fs.access("/etc/config/wolplus") then return end
     entry({"admin", "services", "wolplus"}, template("wolplus/index"), _("Wake on LAN"), 95).dependent = true
@@ -12,6 +21,9 @@ function index()
     entry({"admin", "services", "wolplus", "delete"}, post("delete")).leaf = true
     entry({"admin", "services", "wolplus", "move_up"}, post("move_up")).leaf = true
     entry({"admin", "services", "wolplus", "move_down"}, post("move_down")).leaf = true
+    entry({"admin", "services", "wolplus", "set_token"}, post("set_token")).leaf = true
+    entry({"admin", "services", "wolplus", "get_rapi_token"}, call("get_rapi_token")).leaf = true
+    entry({"admin", "services", "wolplus", "set_rapi_token"}, post("set_rapi_token")).leaf = true
 end
 
 function awake(sections)
@@ -41,7 +53,7 @@ function status_all()
     x:foreach("wolplus", "macclient", function(s)
         local ip = s.ipaddr
         if ip and ip ~= "" then
-            local cmd = "curl -s -m 2 http://" .. ip .. ":32249/api/v1/status 2>/dev/null"
+            local cmd = "curl -s -m 2 " .. auth_hdr(s.token) .. "http://" .. ip .. ":32249/api/v1/status 2>/dev/null"
             local p = io.popen(cmd)
             local resp = ""
             if p then
@@ -61,12 +73,13 @@ end
 
 function status(sections)
     local ip = x:get("wolplus", sections, "ipaddr")
+    local tok = x:get("wolplus", sections, "token") or ""
     if not ip or ip == "" then
         luci.http.prepare_content("application/json")
         luci.http.write_json({online = false, error = "No IP configured"})
         return
     end
-    local cmd = "curl -s -m 2 http://" .. ip .. ":32249/api/v1/status 2>/dev/null"
+    local cmd = "curl -s -m 2 " .. auth_hdr(tok) .. "http://" .. ip .. ":32249/api/v1/status 2>/dev/null"
     local p = io.popen(cmd)
     local result = ""
     if p then
@@ -83,12 +96,13 @@ end
 
 function shutdown(sections)
     local ip = x:get("wolplus", sections, "ipaddr")
+    local tok = x:get("wolplus", sections, "token") or ""
     if not ip or ip == "" then
         luci.http.prepare_content("application/json")
         luci.http.write_json({success = false, message = "No IP configured"})
         return
     end
-    local cmd = "curl -s -m 5 -X POST http://" .. ip .. ":32249/api/v1/shutdown 2>/dev/null"
+    local cmd = "curl -s -m 5 -X POST " .. auth_hdr(tok) .. "http://" .. ip .. ":32249/api/v1/shutdown 2>/dev/null"
     local p = io.popen(cmd)
     local result = ""
     if p then
@@ -131,6 +145,11 @@ function add()
     x:set("wolplus", section, "maceth", eth)
     if ip and ip ~= "" then
         x:set("wolplus", section, "ipaddr", ip)
+    end
+    local atok = luci.http.formvalue("agent_token") or ""
+    atok = atok:gsub("%s", "")
+    if atok ~= "" then
+        x:set("wolplus", section, "token", atok)
     end
     -- auto-assign order = max + 1
     local max_order = 0
@@ -186,6 +205,40 @@ function move_down(sections)
         x:set("wolplus", next_section, "order", cur)
         x:save("wolplus"); x:commit("wolplus")
     end
+    luci.http.prepare_content("application/json")
+    luci.http.write_json({success = true})
+end
+
+function set_token(sections)
+    local tok = luci.http.formvalue("agent_token") or ""
+    tok = tok:gsub("%s", "")
+    if tok ~= "" then
+        x:set("wolplus", sections, "token", tok)
+    else
+        x:del("wolplus", sections, "token")
+    end
+    x:save("wolplus"); x:commit("wolplus")
+    luci.http.prepare_content("application/json")
+    luci.http.write_json({success = true})
+end
+
+function get_rapi_token()
+    local tok = x:get("wolplus", "main", "rtoken") or ""
+    luci.http.prepare_content("application/json")
+    luci.http.write_json({rtoken = tok})
+end
+
+function set_rapi_token()
+    local tok = (luci.http.formvalue("rtoken") or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if not x:get("wolplus", "main", "rtoken") and not x:get("wolplus", "main") then
+        x:set("wolplus", "main", "api")
+    end
+    if tok ~= "" then
+        x:set("wolplus", "main", "rtoken", tok)
+    else
+        x:del("wolplus", "main", "rtoken")
+    end
+    x:save("wolplus"); x:commit("wolplus")
     luci.http.prepare_content("application/json")
     luci.http.write_json({success = true})
 end

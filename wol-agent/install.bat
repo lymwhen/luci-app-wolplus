@@ -24,10 +24,10 @@ nssm stop WolAgent >nul 2>&1
 nssm remove WolAgent confirm >nul 2>&1
 REM Configuration lives in "%AGENT_DIR%config.toml"
 REM   port          - HTTP listen port (default 32249)
-REM   command_token - Bearer token required by the remote command API
+REM   token - Bearer token required by every agent API endpoint
 REM   Create/edit config.toml before starting the service, e.g.:
 REM     echo port = "32249" > "%AGENT_DIR%config.toml"
-REM     echo command_token = "your-secret-token" >> "%AGENT_DIR%config.toml"
+REM     echo token = "your-secret-token" >> "%AGENT_DIR%config.toml"
 nssm install WolAgent "%AGENT_EXE%" --port 32249
 nssm set WolAgent AppDirectory "%AGENT_DIR%"
 nssm set WolAgent Start SERVICE_AUTO_START
