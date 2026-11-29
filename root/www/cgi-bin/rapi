@@ -103,11 +103,11 @@ elseif api == "session/create" and method == "POST" then
     if not user:match("^[%w%.%@%$ %-]+$") then
         out("400 Bad Request", { success = false, message = "invalid user" })
     end
-    local script = "/usr/share/wolplus/wol-rdp-login.py"
+    local script = "/usr/share/wolplus/wol-rdp-login"
     local ftest = io.open(script, "r")
     if not ftest then
         out("500 Internal Server Error", { success = false,
-            message = "session login script missing" })
+            message = "session login client missing" })
     end
     ftest:close()
 
@@ -125,7 +125,7 @@ elseif api == "session/create" and method == "POST" then
 
     -- one concurrent login attempt per host; passfile is consumed and removed
     local cmd = "nohup sh -c " .. sg(
-        "flock -n " .. sg(lock) .. " python3 " .. sg(script) ..
+        "flock -n " .. sg(lock) .. " " .. sg(script) ..
         " --host " .. sg(ip) .. " --user " .. sg(user) ..
         " --pass-file " .. sg(passfile) .. " --wait " .. tostring(math.floor(wait)) ..
         " ; rm -f " .. sg(passfile)) .. " >> " .. sg(logfile) .. " 2>&1 &"

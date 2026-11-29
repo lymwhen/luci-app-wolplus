@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build luci-app-wolplus ipk package without OpenWrt buildroot.
 
-Output: luci-app-wolplus_2.0-<date>_all.ipk
+Output: luci-app-wolplus_<ver>-<rel>_<arch>.ipk
 Format: gzipped tar (OpenWrt 24.10+ / ImmortalWrt compatible)
 Requires: Python 3.5+ (tarfile, io, os — all stdlib)
 """
@@ -12,9 +12,11 @@ from datetime import datetime
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_DIR = os.path.join(PROJECT_ROOT, "build")
 PKG_NAME = "luci-app-wolplus"
-PKG_VER = "2.1"
-PKG_REL = datetime.now().strftime("%Y%m%d")
-PKG_ARCH = "all"
+PKG_VER = "2.2"
+# time suffix: repeated same-day builds must be seen as NEWER by opkg, otherwise it
+# silently skips the install and the router keeps running the previous artefact.
+PKG_REL = datetime.now().strftime("%Y%m%d.%H%M")
+PKG_ARCH = os.environ.get("WOLPLUS_PKG_ARCH", "aarch64_cortex-a53")
 SOURCE_DATE_EPOCH = str(int(datetime.now().timestamp()))
 
 # --- files to package: (source_relpath, dest_abspath, perms) ---
@@ -32,8 +34,23 @@ FILES = [
     ("root/usr/share/rpcd/acl.d/luci-app-wolplus.json", "usr/share/rpcd/acl.d/luci-app-wolplus.json", 0o644),
     # rapi CGI (must be executable) + session login helper
     ("root/www/cgi-bin/rapi",                    "www/cgi-bin/rapi",                           0o755),
-    ("root/usr/share/wolplus/wol-rdp-login.py",  "usr/share/wolplus/wol-rdp-login.py",         0o755),
+    # headless RDP login client: built by scripts/build_rdp_login.ps1 (Docker cross
+    # build of wol-rdp/), NOT tracked in git -> packaging fails without it
+    ("root/usr/share/wolplus/wol-rdp-login",     "usr/share/wolplus/wol-rdp-login",             0o755),
 ]
+
+
+def check_required_binaries():
+    """The RDP login client is a build artefact, so refuse to produce a crippled ipk."""
+    missing = [
+        src for src, _dst, _perm in FILES
+        if src.endswith("wol-rdp-login") and not os.path.exists(os.path.join(PROJECT_ROOT, src))
+    ]
+    if missing:
+        for m in missing:
+            print(f"  ERROR: required binary missing: {m}")
+        print("  run scripts/build_rdp_login.ps1 first (needs Docker)")
+        raise SystemExit(1)
 
 
 def build_control_tar():
@@ -62,6 +79,8 @@ def build_control_tar():
             '[ "${IPKG_NO_SCRIPT}" = "1" ] && exit 0\n'
             '[ -n "${IPKG_INSTROOT}" ] && exit 0\n'
             "chmod 755 /www/cgi-bin/rapi 2>/dev/null\n"
+            "chmod 755 /usr/share/wolplus/wol-rdp-login 2>/dev/null\n"
+            "rm -f /usr/share/wolplus/wol-rdp-login.py\n"
             "rm -f /www/cgi-bin/wolplus-api 2>/dev/null\n"
             "if ! uci -q get wolplus.main; then uci -q set wolplus.main=api; uci -q commit wolplus; fi\n"
             "if ! uci -q get uhttpd.main.interpreter | grep -q '\\.lua=/usr/bin/lua'; then\n"
@@ -130,6 +149,7 @@ def build_data_tar():
 
 
 def main():
+    check_required_binaries()
     os.makedirs(BUILD_DIR, exist_ok=True)
 
     debian_binary = b"2.0\n"

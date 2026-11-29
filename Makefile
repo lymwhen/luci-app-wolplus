@@ -7,9 +7,9 @@ include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI support for wolplus From sundaqiang
 LUCI_DEPENDS:=+etherwake +curl +lua-cjson
-LUCI_PKGARCH:=all
-PKG_VERSION:=2.1
-PKG_RELEASE:=20261128
+LUCI_PKGARCH:=aarch64_cortex-a53
+PKG_VERSION:=2.2
+PKG_RELEASE:=20261129
 PKG_MAINTAINER:=sundaqiang
 
 include $(TOPDIR)/feeds/luci/luci.mk
@@ -19,6 +19,8 @@ define Package/luci-app-wolplus/postinst
 [ "$${IPKG_NO_SCRIPT}" = "1" ] && exit 0
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 chmod 755 /www/cgi-bin/rapi 2>/dev/null
+chmod 755 /usr/share/wolplus/wol-rdp-login 2>/dev/null
+rm -f /usr/share/wolplus/wol-rdp-login.py
 rm -f /www/cgi-bin/wolplus-api 2>/dev/null
 if ! uci -q get wolplus.main; then uci -q set wolplus.main=api; uci -q commit wolplus; fi
 if ! uci -q get uhttpd.main.interpreter | grep -q '\.lua=/usr/bin/lua'; then

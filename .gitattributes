@@ -1,0 +1,20 @@
+# Everything that runs on OpenWrt must stay LF: a CR in a shebang line breaks the
+# CGI outright, and a CR at the end of a shell line breaks busybox sh.
+* text=auto
+*.sh        text eol=lf
+*.lua       text eol=lf
+*.py        text eol=lf
+*.htm       text eol=lf
+*.json      text eol=lf
+*.md        text eol=lf
+*.lock      text eol=lf
+*.c         text eol=lf
+*.h         text eol=lf
+*.toml      text eol=lf
+rapi        text eol=lf
+wol-rdp-login.py text eol=lf
+
+# build artefacts / packages
+*.ipk       binary
+*.exe       binary
+wol-rdp-login binary
