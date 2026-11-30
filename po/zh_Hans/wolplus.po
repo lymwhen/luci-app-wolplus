@@ -94,7 +94,6 @@ msgstr "暂无设备，点击「+ 添加设备」开始使用。"
 msgid "Install Windows Agent"
 msgstr "安装 Windows Agent"
 
-msgid "Install the Windows Agent on target PCs to enable online status detection and remote shutdown."
 msgstr "在目标电脑上安装 Windows Agent，以实现在线状态检测和远程关机功能。"
 
 msgid "Download wol-agent.exe"
@@ -109,7 +108,6 @@ msgstr "下载 nssm："
 msgid "Run the following commands as Administrator:"
 msgstr "以管理员身份运行以下命令："
 
-msgid "Agent listens on port 32249 by default. No additional configuration required."
 msgstr "Agent 默认监听端口 32249，无需额外配置。"
 
 msgid "operation"
@@ -121,8 +119,8 @@ msgstr "请先保存并应用您的设置"
 msgid "Agent Token"
 msgstr "Agent 令牌"
 
-msgid "wol-agent token (optional)"
-msgstr "wol-agent 令牌（可选）"
+msgid "wol-agent token - required for status and shutdown"
+msgstr "wol-agent 令牌 —— 在线状态检测与远程关机需要"
 
 msgid "Agent Token (leave empty to clear)"
 msgstr "Agent 令牌（留空清除）"
@@ -136,5 +134,26 @@ msgstr "保存失败"
 msgid "App API Token"
 msgstr "App API 令牌"
 
-msgid "Must match rtoken of [[router]] in app devices.toml"
-msgstr "必须与 App devices.toml 中 [[router]] 的 rtoken 保持一致"
+msgid "Must match the rtoken in the app router settings"
+msgstr "必须与 App「路由器配置」中的 rtoken 保持一致"
+
+msgid "Install the Windows Agent on each PC to enable online status, performance charts, remote shutdown and command execution."
+msgstr "在每台电脑上安装 Windows Agent，即可获取在线状态、性能图表、远程关机与命令执行能力。"
+
+msgid "Put wol-agent.exe in a fixed folder, e.g. C:\\wol-agent\\"
+msgstr "将 wol-agent.exe 放入固定目录，例如 C:\\wol-agent\\"
+
+msgid "Create C:\\wol-agent\\config.toml beside it holding the shared token"
+msgstr "在其同级目录创建 C:\\wol-agent\\config.toml，写入两端共用的令牌"
+
+msgid "The agent listens on port 32249 (config.toml key \"port\"). Its token must equal the token of this device in the app PC settings, otherwise every request answers 401."
+msgstr "Agent 默认监听 32249 端口（config.toml 的 port 项）。其中的 token 必须与 App「电脑配置」里该设备的 token 一致，否则所有请求都会返回 401。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Wake on LAN"
+msgstr "网络唤醒"
+
+msgid "Agent token mismatch (401) - set the Agent Token of this device"
+msgstr "Agent 令牌不匹配（401）：请填写该设备的 Agent 令牌，与电脑 config.toml 保持一致"

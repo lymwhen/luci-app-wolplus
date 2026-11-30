@@ -8,12 +8,13 @@
 --   POST /v1/wake            {mac, iface}          send magic packet
 --   POST /v1/session/create  {ip, user, pass, wait} start headless RDP login
 --                              (creates/revives an interactive user session)
+--   GET  /v1/session/log?ip=  -> tail of the last login attempt log
 
 local cjson = require "cjson.safe"
 local uci = require "uci"
 local x = uci.cursor()
 
-local VERSION = "2.1"
+local VERSION = "2.2"
 
 local function out(status, tbl)
     print("Status: " .. status)

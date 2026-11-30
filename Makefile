@@ -22,7 +22,7 @@ chmod 755 /www/cgi-bin/rapi 2>/dev/null
 chmod 755 /usr/share/wolplus/wol-rdp-login 2>/dev/null
 rm -f /usr/share/wolplus/wol-rdp-login.py
 rm -f /www/cgi-bin/wolplus-api 2>/dev/null
-if ! uci -q get wolplus.main; then uci -q set wolplus.main=api; uci -q commit wolplus; fi
+if ! uci -q get wolplus.main >/dev/null 2>&1; then uci -q set wolplus.main=api; uci -q commit wolplus; fi
 if ! uci -q get uhttpd.main.interpreter | grep -q '\.lua=/usr/bin/lua'; then
 	uci -q add_list uhttpd.main.interpreter='.lua=/usr/bin/lua'
 	uci commit uhttpd

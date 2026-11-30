@@ -27,8 +27,13 @@ function index()
 end
 
 function awake(sections)
-    local lan = x:get("wolplus", sections, "maceth")
-    local mac = x:get("wolplus", sections, "macaddr")
+    local lan = sections and x:get("wolplus", sections, "maceth")
+    local mac = sections and x:get("wolplus", sections, "macaddr")
+    if not lan or not mac then
+        luci.http.prepare_content("application/json")
+        luci.http.write_json({success = false, message = "Unknown device"})
+        return
+    end
     local cmd = "/usr/bin/etherwake -D -i " .. lan .. " -b " .. mac .. " 2>&1"
     local p = io.popen(cmd)
     local msg = ""
@@ -64,7 +69,11 @@ function status_all()
             if resp ~= "" and resp:find('"online":true', 1, true) then
                 online = true
             end
-            result[#result + 1] = {section = s['.name'], online = online}
+            local entry = {section = s['.name'], online = online}
+            if resp:find('"unauthorized"', 1, true) then
+                entry.error = "unauthorized"
+            end
+            result[#result + 1] = entry
         end
     end)
     luci.http.prepare_content("application/json")

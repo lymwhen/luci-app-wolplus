@@ -120,7 +120,7 @@ end
 }
 .md-add-header:hover { background: var(--md-bg-hover); }
 .md-add-header.open { border-bottom-color: var(--md-border); border-radius: 8px 8px 0 0; }
-.md-add-icon { font-size: 18px; color: #1976d2; margin-right: 8px; }
+.md-add-icon { font-size: 18px; color: #1976d2; margin-right: 8px; display: inline-flex; align-items: center; }
 .md-add-title { font-size: 15px; font-weight: 500; color: #1976d2; }
 .md-add-toggle { margin-left: auto; font-size: 12px; color: var(--md-text-secondary); transition: transform .2s; }
 .md-add-header.open .md-add-toggle { transform: rotate(180deg); }
@@ -252,10 +252,12 @@ end
 /* === Status dot === */
 .status-dot {
     display: block; width: 14px; height: 14px; border-radius: 50%;
-    transition: background-color .3s;
+    transition: background-color .3s, border-color .3s;
 }
 .status-online { background-color: #4caf50; }
 .status-offline { background-color: #bdbdbd; }
+/* the PC answers 401 -> the agent is reachable but its token differs */
+.status-auth { background-color: transparent; border: 3px solid #ef6c00; box-sizing: border-box; }
 .status-waking { background-color: #ff9800; animation: md-pulse 1.5s infinite; }
 .status-shutting { background-color: #e53935; animation: md-pulse 1s infinite; }
 @keyframes md-pulse {
@@ -300,20 +302,23 @@ end
                     <span class="md-agent-toggle" id="agent-toggle">&#9660;</span>
                 </div>
                 <div class="md-agent-body" id="agent-body">
-                    <p><%:Install the Windows Agent on target PCs to enable online status detection and remote shutdown.%></p>
-                    <a class="md-agent-download" href="https://raw.githubusercontent.com/lymwhen/luci-app-wolplus/main/wol-agent/wol-agent.exe" download>
+                    <p><%:Install the Windows Agent on each PC to enable online status, performance charts, remote shutdown and command execution.%></p>
+                    <a class="md-agent-download" href="https://github.com/lymwhen/luci-app-wolplus/releases/latest/download/wol-agent.exe" download>
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        <%:Download wol-agent.exe%> (~6 MB)
+                        <%:Download wol-agent.exe%> (~9.4 MB)
                     </a>
                     <p><%:Installation steps:%></p>
                     <ol>
+                        <li><%:Put wol-agent.exe in a fixed folder, e.g. C:\wol-agent\%></li>
+                        <li><%:Create C:\wol-agent\config.toml beside it holding the shared token%></li>
                         <li><%:Download nssm from%> <a href="https://nssm.cc/download" target="_blank">nssm.cc</a></li>
                         <li><%:Run the following commands as Administrator:%></li>
                     </ol>
-                    <pre>nssm install WolAgent "C:\path\to\wol-agent.exe"
+                    <pre>echo token = "your-secret-token" &gt; C:\wol-agent\config.toml
+nssm install WolAgent "C:\wol-agent\wol-agent.exe"
 nssm set WolAgent Start SERVICE_AUTO_START
 nssm start WolAgent</pre>
-                    <p><%:Agent listens on port 32249 by default. No additional configuration required.%></p>
+                    <p><%:The agent listens on port 32249 (config.toml key "port"). Its token must equal the token of this device in the app PC settings, otherwise every request answers 401.%></p>
                 </div>
             </div>
             <div class="md-agent-divider"></div>
@@ -357,7 +362,7 @@ nssm start WolAgent</pre>
                 </div>
                 <div class="md-field">
                     <label><%:Agent Token%></label>
-                    <input type="text" id="f-token" placeholder="<%:wol-agent token (optional)%>" autocomplete="off">
+                    <input type="text" id="f-token" placeholder="<%:wol-agent token - required for status and shutdown%>" autocomplete="off">
                 </div>
             </div>
             <div class="md-add-actions">
@@ -369,12 +374,12 @@ nssm start WolAgent</pre>
 
     <div class="md-card" style="margin-bottom:12px;">
         <div class="md-add-header" onclick="toggleRapi()">
-            <span class="md-add-icon">!</span>
+            <span class="md-add-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4" /><path d="m10.85 12.15 7.4-7.4" /><path d="m18 4 3 3" /><path d="m15.5 6.5 3 3" /></svg></span>
             <span class="md-add-title"><%:App API Token%></span>
             <span class="md-add-toggle" id="rapi-toggle">&#9660;</span>
         </div>
         <div id="rapi-body" style="display:none;padding:0 16px 14px;">
-            <p style="font-size:12px;color:var(--md-text-secondary);margin:4px 0 8px;"><%:Must match rtoken of [[router]] in app devices.toml%></p>
+            <p style="font-size:12px;color:var(--md-text-secondary);margin:4px 0 8px;"><%:Must match the rtoken in the app router settings%></p>
             <div class="md-field"><input type="text" id="f-rtoken" placeholder="rtoken" autocomplete="off"></div>
             <div style="margin-top:10px;text-align:right;">
                 <button type="button" class="md-btn md-btn--primary" onclick="saveRapiToken()"><%:Save%></button>
@@ -439,6 +444,8 @@ XHR.prototype.post = function(url, data, callback) {
 };
 var token = '<%=token%>';
 var statusUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[status_all]])%>';
+var authHint = '<%:Agent token mismatch (401) - set the Agent Token of this device%>';
+var g_authWarned = false;
 var awakeUrl  = '<%=url([[admin]], [[services]], [[wolplus]], [[awake]])%>';
 var shutdownUrl = '<%=url([[admin]], [[services]], [[wolplus]], [[shutdown]])%>';
 var addUrl    = '<%=url([[admin]], [[services]], [[wolplus]], [[add]])%>';
@@ -528,7 +535,10 @@ function toggleAgent() {
 
 function setDot(section, state) {
     var dot = document.getElementById('dot-' + section);
-    if (dot) dot.className = 'status-dot status-' + state;
+    if (!dot) return;
+    dot.className = 'status-dot status-' + state;
+    dot.title = state === 'auth' ? authHint : '';
+    if (state !== 'auth') g_authWarned = false;
 }
 
 function doAwake(btn) {
@@ -708,6 +718,12 @@ function pollOne(section) {
         function(x) {
             try {
                 var r = JSON.parse(x.responseText);
+                if (r.error === 'unauthorized') {
+                    if (g_waking[section] || g_shutting[section]) return;
+                    setDot(section, 'auth');
+                    if (!g_authWarned) { g_authWarned = true; toast(authHint); }
+                    return;
+                }
                 if (r.online) {
                     if (g_shutting[section]) return;  // 关机中忽略在线
                     setDot(section, 'online');
