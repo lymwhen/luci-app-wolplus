@@ -70,6 +70,7 @@ end
     --md-bg-input: #fff;
     --md-bg-code: #f5f5f5;
     --md-bg-dropdown: #fff;
+    --md-bg-dialog: #fff;
     --md-bg-dropdown-hover: #f5f5f5;
     --md-shadow-dropdown: rgba(0,0,0,.18);
     --md-color-agent-bg: #e3f2fd;
@@ -90,6 +91,7 @@ end
         --md-bg-input: #2a2a2a;
         --md-bg-code: #333;
         --md-bg-dropdown: #2a2a2a;
+        --md-bg-dialog: #333333;
         --md-bg-dropdown-hover: #3a3a3a;
         --md-shadow-dropdown: rgba(0,0,0,.5);
         --md-color-agent-bg: #1a3a52;
@@ -211,18 +213,20 @@ end
 .md-icon-btn.delete:hover { background: rgba(158,158,158,.15); color: var(--md-text-muted); }
 .md-icon-btn.menu { color: var(--md-text-secondary); }
 .md-icon-btn.menu:hover { background: var(--md-bg-hover); color: var(--md-text-primary); }
+.md-icon-btn:disabled { color: var(--md-color-empty); cursor: default; }
+.md-icon-btn:disabled:hover { background: transparent; }
 
 /* === Dropdown menu === */
 .md-menu-wrap { position: relative; }
 .md-dropdown {
-    display: none; position: absolute; right: 0; top: 100%;
+    display: none; position: absolute; left: 0; top: 100%;
     z-index: 200; background: var(--md-bg-dropdown); border-radius: 8px;
     box-shadow: 0 4px 16px var(--md-shadow-dropdown); min-width: 130px;
     padding: 4px 0; margin-top: 4px;
 }
 .md-dropdown.open { display: block; }
 .md-dropdown button {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; justify-content: flex-start; gap: 8px;
     width: 100%; padding: 10px 14px; border: none !important; outline: none;
     background: transparent; font-size: 13px; color: var(--md-text-primary);
     cursor: pointer; text-align: left; white-space: nowrap;
@@ -232,7 +236,8 @@ end
 .md-dropdown button:disabled:hover { background: transparent; }
 .md-dropdown button.delete-item { color: #c62828; }
 .md-dropdown button.delete-item:hover { background: rgba(198,40,40,.08); }
-.md-dropdown .dd-icon { font-size: 14px; width: 20px; text-align: center; flex-shrink: 0; }
+.md-dropdown .dd-icon { display: flex; align-items: center; justify-content: center; width: 20px; flex-shrink: 0; }
+.md-dropdown .dd-icon svg { display: block; width: 18px; height: 18px; }
 
 /* === CSS power icon (for shutdown button) === */
 /* === Device list grid === */
@@ -279,6 +284,40 @@ end
 }
 .md-toast.show { opacity: 1; }
 
+/* === Modal dialog === */
+.md-modal {
+    position: fixed; inset: 0; z-index: 1000;
+    display: none; align-items: center; justify-content: center; padding: 24px;
+}
+.md-modal.open { display: flex; }
+.md-modal-scrim {
+    position: absolute; inset: 0; background: rgba(0,0,0,.45);
+    animation: md-fade .16s ease-out;
+}
+.md-dialog {
+    position: relative; width: 100%; max-width: 380px;
+    background: var(--md-bg-dialog); border-radius: 20px;
+    padding: 20px 22px 14px; box-shadow: 0 11px 26px rgba(0,0,0,.3);
+    animation: md-pop .18s cubic-bezier(.2,0,0,1);
+}
+.md-dialog-title { font-size: 17px; font-weight: 500; color: var(--md-text-primary); }
+.md-dialog-sub { font-weight: 400; color: var(--md-text-secondary); }
+.md-dialog-desc {
+    font-size: 13px; line-height: 1.6; color: var(--md-text-secondary);
+    margin-top: 8px; word-break: break-all;
+}
+.md-dialog input {
+    width: 100%; margin-top: 12px; padding: 10px 12px; font-size: 14px;
+    border: 1px solid var(--md-border); border-radius: 8px; outline: none;
+    background: var(--md-bg-input); color: var(--md-text-primary);
+}
+.md-dialog input:focus { border-color: #1976d2; box-shadow: 0 0 0 2px rgba(25,118,210,.15); }
+.md-dialog-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 18px; }
+.md-btn--danger { background: #c62828; color: #fff; }
+.md-btn--danger:hover { background: #b71c1c; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+@keyframes md-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes md-pop { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+
 /* === Responsive === */
 @media (max-width: 520px) {
     .md-form-grid { grid-template-columns: 1fr; }
@@ -305,7 +344,7 @@ end
                     <p><%:Install the Windows Agent on each PC to enable online status, performance charts, remote shutdown and command execution.%></p>
                     <a class="md-agent-download" href="https://github.com/lymwhen/luci-app-wolplus/releases/latest/download/wol-agent.exe" download>
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        <%:Download wol-agent.exe%> (~9.4 MB)
+                        <%:Download wol-agent.exe%> (~6.8 MB)
                     </a>
                     <p><%:Installation steps:%></p>
                     <ol>
@@ -318,7 +357,7 @@ end
 nssm install WolAgent "C:\wol-agent\wol-agent.exe"
 nssm set WolAgent Start SERVICE_AUTO_START
 nssm start WolAgent</pre>
-                    <p><%:The agent listens on port 32249 (config.toml key "port"). Its token must equal the token of this device in the app PC settings, otherwise every request answers 401.%></p>
+                    <p><%:The agent listens on port 32249 (config.toml key "port"). Its token must equal the token of this device in the app PC settings, otherwise every request except the status check answers 401.%></p>
                 </div>
             </div>
             <div class="md-agent-divider"></div>
@@ -362,7 +401,7 @@ nssm start WolAgent</pre>
                 </div>
                 <div class="md-field">
                     <label><%:Agent Token%></label>
-                    <input type="text" id="f-token" placeholder="<%:wol-agent token - required for status and shutdown%>" autocomplete="off">
+                    <input type="text" id="f-token" placeholder="<%:wol-agent token - required for shutdown%>" autocomplete="off">
                 </div>
             </div>
             <div class="md-add-actions">
@@ -379,7 +418,8 @@ nssm start WolAgent</pre>
             <span class="md-add-toggle" id="rapi-toggle">&#9660;</span>
         </div>
         <div id="rapi-body" style="display:none;padding:0 16px 14px;">
-            <p style="font-size:12px;color:var(--md-text-secondary);margin:4px 0 8px;"><%:Must match the rtoken in the app router settings%></p>
+            <p style="font-size:12px;color:var(--md-text-secondary);margin:4px 0 2px;"><%:Must match the rtoken in the app router settings%></p>
+            <p style="font-size:12px;color:var(--md-text-muted);margin:0 0 8px;"><%:Leave empty to disable the router API: the app can no longer wake or create sessions.%></p>
             <div class="md-field"><input type="text" id="f-rtoken" placeholder="rtoken" autocomplete="off"></div>
             <div style="margin-top:10px;text-align:right;">
                 <button type="button" class="md-btn md-btn--primary" onclick="saveRapiToken()"><%:Save%></button>
@@ -405,19 +445,44 @@ nssm start WolAgent</pre>
             </div>
             <div class="md-actions">
                 <button class="md-icon-btn wake" title="<%:Wake up%>" onclick="doAwake(this)" data-section="<%=d.section%>"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
-                <button class="md-icon-btn shutdown" title="<%:Shutdown%>" onclick="doShutdown(this)" data-section="<%=d.section%>"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.72 0"/><line x1="12" y1="2" x2="12" y2="10"/></svg></button>
+                <button class="md-icon-btn shutdown" onclick="doShutdown(this)" data-section="<%=d.section%>"<% if d.token ~= "" then %> title="<%:Shutdown%>"<% else %> disabled title="<%:Set the Agent Token to enable shutdown%>"<% end %>><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.72 0"/><line x1="12" y1="2" x2="12" y2="10"/></svg></button>
                 <div class="md-menu-wrap">
                     <button class="md-icon-btn menu" title="<%:More%>" onclick="toggleMenu(this)" data-section="<%=d.section%>"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
                     <div class="md-dropdown" id="menu-<%=d.section%>">
-                        <button onclick="moveUp('<%=d.section%>')"><span class="dd-icon">↑</span> <%:Move Up%></button>
-                        <button onclick="moveDown('<%=d.section%>')"><span class="dd-icon">↓</span> <%:Move Down%></button>
-                        <button onclick="editToken('<%=d.section%>')"><span class="dd-icon">#</span> <%:Agent Token%></button>
-                        <button class="delete-item" onclick="doDelete(this)" data-section="<%=d.section%>"><span class="dd-icon">✕</span> <%:Delete%></button>
+                        <button onclick="moveUp('<%=d.section%>')"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span> <%:Move Up%></button>
+                        <button onclick="moveDown('<%=d.section%>')"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></span> <%:Move Down%></button>
+                        <button onclick="editToken('<%=d.section%>')"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 7.4-7.4"/><path d="m18 4 3 3"/><path d="m15.5 6.5 3 3"/></svg></span> <%:Agent Token%></button>
+                        <button class="delete-item" onclick="doDelete(this)" data-section="<%=d.section%>"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span> <%:Delete%></button>
                     </div>
                 </div>
             </div>
         </div>
         <% end %>
+    </div>
+
+    <div class="md-modal" id="token-dialog" role="dialog" aria-modal="true">
+        <div class="md-modal-scrim" onclick="mdClose('token-dialog')"></div>
+        <div class="md-dialog">
+            <div class="md-dialog-title"><%:Agent Token%><span class="md-dialog-sub" id="td-device"></span></div>
+            <div class="md-dialog-desc"><%:Agent Token (leave empty to clear)%></div>
+            <input type="text" id="td-input" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')saveAgentToken()">
+            <div class="md-dialog-actions">
+                <button type="button" class="md-btn md-btn--flat" onclick="mdClose('token-dialog')"><%:Cancel%></button>
+                <button type="button" class="md-btn md-btn--primary" onclick="saveAgentToken()"><%:Save%></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="md-modal" id="confirm-dialog" role="alertdialog" aria-modal="true">
+        <div class="md-modal-scrim" onclick="mdClose('confirm-dialog')"></div>
+        <div class="md-dialog">
+            <div class="md-dialog-title" id="cd-title"></div>
+            <div class="md-dialog-desc" id="cd-desc"></div>
+            <div class="md-dialog-actions">
+                <button type="button" class="md-btn md-btn--flat" onclick="mdClose('confirm-dialog')"><%:Cancel%></button>
+                <button type="button" class="md-btn md-btn--danger" id="cd-ok" onclick="confirmOk()"></button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -480,12 +545,40 @@ function toggleAdd() {
 function toggleMenu(btn) {
     var section = btn.getAttribute('data-section');
     var menu = document.getElementById('menu-' + section);
-    var open = menu.classList.toggle('open');
     // close other menus
     var all = document.querySelectorAll('.md-dropdown.open');
     for (var i = 0; i < all.length; i++) {
         if (all[i] !== menu) all[i].classList.remove('open');
     }
+    var open = !menu.classList.contains('open');
+    if (open) positionMenu(menu);
+    menu.classList.toggle('open', open);
+}
+
+// Left aligned with the anchor by default; only when the panel would leave
+// the viewport does it fall back to the anchor's right edge (or open upwards).
+function positionMenu(menu) {
+    menu.style.left = '0';
+    menu.style.right = 'auto';
+    menu.style.top = '100%';
+    menu.style.bottom = 'auto';
+    menu.style.marginTop = '4px';
+    menu.style.marginBottom = '0';
+    menu.classList.add('open');
+    var pad = 8;
+    var r = menu.getBoundingClientRect();
+    if (r.right > document.documentElement.clientWidth - pad) {
+        menu.style.left = 'auto';
+        menu.style.right = '0';
+        r = menu.getBoundingClientRect();
+    }
+    if (r.bottom > document.documentElement.clientHeight - pad) {
+        menu.style.top = 'auto';
+        menu.style.bottom = '100%';
+        menu.style.marginTop = '0';
+        menu.style.marginBottom = '4px';
+    }
+    menu.classList.remove('open');
 }
 
 function moveUp(section) {
@@ -526,6 +619,42 @@ document.addEventListener('click', function(e) {
     if (!e.target.closest('.md-menu-wrap')) closeAllMenus();
 });
 
+/* === Material dialogs === */
+var g_confirmCb = null;
+var g_tokenSection = null;
+
+function mdOpen(id) {
+    var m = document.getElementById(id);
+    if (!m) return;
+    m.classList.add('open');
+    var f = m.querySelector('input');
+    if (f) setTimeout(function() { f.focus(); f.select(); }, 60);
+}
+
+function mdClose(id) {
+    var m = document.getElementById(id);
+    if (m) m.classList.remove('open');
+    if (id === 'confirm-dialog') g_confirmCb = null;
+}
+
+function askConfirm(title, desc, okLabel, onOk) {
+    document.getElementById('cd-title').textContent = title;
+    document.getElementById('cd-desc').textContent = desc;
+    document.getElementById('cd-ok').textContent = okLabel;
+    g_confirmCb = onOk;
+    mdOpen('confirm-dialog');
+}
+
+function confirmOk() {
+    var cb = g_confirmCb;
+    mdClose('confirm-dialog');
+    if (cb) cb();
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') { mdClose('token-dialog'); mdClose('confirm-dialog'); }
+});
+
 function toggleAgent() {
     var body = document.getElementById('agent-body');
     var hdr  = document.getElementById('agent-header');
@@ -556,40 +685,46 @@ function doAwake(btn) {
 }
 
 function doShutdown(btn) {
+    if (btn.disabled) return;
     var section = btn.getAttribute('data-section');
-    if (!confirm('<%:Are you sure you want to shutdown this computer?%>')) return;
-    var xhr = new XHR();
-    xhr.post(shutdownUrl + '/' + section, { token: token }, function(x) {
-        try {
-            var r = JSON.parse(x.responseText);
-            if (r.success) {
-                toast(r.message);
-                startShutting(section);
-            } else {
-                toast(r.message || 'Error');
+    askConfirm('<%:Shutdown%>', '<%:Are you sure you want to shutdown this computer?%>', '<%:Shutdown%>', function() {
+        var xhr = new XHR();
+        xhr.post(shutdownUrl + '/' + section, { token: token }, function(x) {
+            try {
+                var r = JSON.parse(x.responseText);
+                if (r.error === 'unauthorized') {
+                    // the agent answered, only the token is wrong
+                    toast(authHint);
+                } else if (r.success) {
+                    toast(r.message);
+                    startShutting(section);
+                } else {
+                    toast(r.message || 'Error');
+                }
+            } catch(e) {
+                toast('Error: no response');
             }
-        } catch(e) {
-            toast('Error: no response');
-        }
+        });
     });
 }
 
 function doDelete(btn) {
     var section = btn.getAttribute('data-section');
-    if (!confirm('<%:Are you sure you want to delete this device?%>')) return;
-    var xhr = new XHR();
-    xhr.post(deleteUrl + '/' + section, { token: token }, function(x) {
-        try {
-            var r = JSON.parse(x.responseText);
-            if (r.success) {
-                removeCard(section);
-                toast('<%:Device deleted%>');
-            } else {
-                toast(r.message || 'Error');
+    askConfirm('<%:Delete%>', '<%:Are you sure you want to delete this device?%>', '<%:Delete%>', function() {
+        var xhr = new XHR();
+        xhr.post(deleteUrl + '/' + section, { token: token }, function(x) {
+            try {
+                var r = JSON.parse(x.responseText);
+                if (r.success) {
+                    removeCard(section);
+                    toast('<%:Device deleted%>');
+                } else {
+                    toast(r.message || 'Error');
+                }
+            } catch(e) {
+                toast('Error');
             }
-        } catch(e) {
-            toast('Error');
-        }
+        });
     });
 }
 
@@ -648,7 +783,7 @@ function doAdd() {
         try {
             var r = JSON.parse(x.responseText);
             if (r.success) {
-                addCard(r.section, r.name, r.ipaddr || '');
+                addCard(r.section, r.name, r.ipaddr || '', document.getElementById('f-token').value.trim());
                 document.getElementById('f-name').value = '';
                 document.getElementById('f-mac').value = '';
                 document.getElementById('f-ip').value = '';
@@ -665,7 +800,7 @@ function doAdd() {
     });
 }
 
-function addCard(section, name, ip) {
+function addCard(section, name, ip, tok) {
     var empty = document.getElementById('empty-state');
     if (empty) empty.remove();
 
@@ -673,6 +808,7 @@ function addCard(section, name, ip) {
     card.className = 'md-card md-device-card';
     card.id = 'card-' + section;
     card.setAttribute('data-section', section);
+    card.setAttribute('data-token', tok || '');
     card.innerHTML =
         '<div class="md-status">' +
         '<span class="status-dot status-offline" id="dot-' + section + '"></span>' +
@@ -683,14 +819,14 @@ function addCard(section, name, ip) {
         '</div>' +
         '<div class="md-actions">' +
         '<button class="md-icon-btn wake" title="<%:Wake up%>" onclick="doAwake(this)" data-section="' + section + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>' +
-        '<button class="md-icon-btn shutdown" title="<%:Shutdown%>" onclick="doShutdown(this)" data-section="' + section + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.72 0"/><line x1="12" y1="2" x2="12" y2="10"/></svg></button>' +
+        '<button class="md-icon-btn shutdown" onclick="doShutdown(this)" data-section="' + section + '"' + (tok ? ' title="<%:Shutdown%>"' : ' disabled title="<%:Set the Agent Token to enable shutdown%>"') + '><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.72 0"/><line x1="12" y1="2" x2="12" y2="10"/></svg></button>' +
         '<div class="md-menu-wrap">' +
         '<button class="md-icon-btn menu" title="<%:More%>" onclick="toggleMenu(this)" data-section="' + section + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>' +
         '<div class="md-dropdown" id="menu-' + section + '">' +
-        '<button onclick="moveUp(\'' + section + '\')"><span class="dd-icon">↑</span> <%:Move Up%></button>' +
-        '<button onclick="moveDown(\'' + section + '\')"><span class="dd-icon">↓</span> <%:Move Down%></button>' +
-        '<button onclick="editToken(\'' + section + '\')"><span class="dd-icon">#</span> <%:Agent Token%></button>' +
-        '<button class="delete-item" onclick="doDelete(this)" data-section="' + section + '"><span class="dd-icon">✕</span> <%:Delete%></button>' +
+        '<button onclick="moveUp(\'' + section + '\')"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span> <%:Move Up%></button>' +
+        '<button onclick="moveDown(\'' + section + '\')"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></span> <%:Move Down%></button>' +
+        '<button onclick="editToken(\'' + section + '\')"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 7.4-7.4"/><path d="m18 4 3 3"/><path d="m15.5 6.5 3 3"/></svg></span> <%:Agent Token%></button>' +
+        '<button class="delete-item" onclick="doDelete(this)" data-section="' + section + '"><span class="dd-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span> <%:Delete%></button>' +
         '</div>' +
         '</div>' +
         '</div>';
@@ -808,30 +944,57 @@ function clearShutting(section) {
     }
 }
 
-// Init
-window.addEventListener('load', function() {
-    function toggleRapi() {
+function toggleRapi() {
     var b = document.getElementById('rapi-body');
     var t = document.getElementById('rapi-toggle');
     var open = b.style.display === 'none';
     b.style.display = open ? 'block' : 'none';
     if (t) t.style.transform = open ? 'rotate(180deg)' : '';
+    if (open) loadRapiToken();
 }
+
 function editToken(section) {
+    closeAllMenus();
     var card = document.getElementById('card-' + section);
-    var cur = card ? (card.getAttribute('data-token') || '') : '';
-    var v = window.prompt('<%:Agent Token (leave empty to clear)%>', cur);
-    if (v === null) return;
-    v = v.trim();
+    var nameEl = card ? card.querySelector('.md-name') : null;
+    g_tokenSection = section;
+    document.getElementById('td-device').textContent = nameEl ? ' \u00b7 ' + nameEl.textContent : '';
+    document.getElementById('td-input').value = card ? (card.getAttribute('data-token') || '') : '';
+    mdOpen('token-dialog');
+}
+
+// Shutdown is the only action that needs the agent token: grey it out when unset.
+function syncShutdownBtn(section) {
+    var card = document.getElementById('card-' + section);
+    if (!card) return;
+    var btn = card.querySelector('.md-icon-btn.shutdown');
+    if (!btn) return;
+    var tok = (card.getAttribute('data-token') || '').trim();
+    if (tok) {
+        btn.removeAttribute('disabled');
+        btn.setAttribute('title', '<%:Shutdown%>');
+    } else {
+        btn.setAttribute('disabled', 'disabled');
+        btn.setAttribute('title', '<%:Set the Agent Token to enable shutdown%>');
+    }
+}
+
+function saveAgentToken() {
+    var section = g_tokenSection;
+    if (!section) return;
+    var card = document.getElementById('card-' + section);
+    var v = (document.getElementById('td-input').value || '').trim();
+    mdClose('token-dialog');
     var xhr = new XHR();
     xhr.post(setTokenUrl + '/' + section + '?agent_token=' + encodeURIComponent(v) + '&token=' + encodeURIComponent(token), null, function(x) {
         try {
             var r = JSON.parse(x.responseText);
-            if (r.success) { if (card) card.setAttribute('data-token', v); toast('<%:Token saved%>'); }
+            if (r.success) { if (card) card.setAttribute('data-token', v); syncShutdownBtn(section); toast('<%:Token saved%>'); }
             else toast('<%:Save failed%>');
         } catch (e) { toast('<%:Save failed%>'); }
     });
 }
+
 function loadRapiToken() {
     var xhr = new XHR();
     xhr.post(getRapiTokenUrl, null, function(x) {
@@ -853,8 +1016,10 @@ function saveRapiToken() {
         } catch (e) { toast('<%:Save failed%>'); }
     });
 }
-loadRapiToken();
-setTimeout(pollAll, 800);
+
+// Init
+window.addEventListener('load', function() {
+    setTimeout(pollAll, 800);
     g_pollTimer = setInterval(pollAll, 30000);
 });
 

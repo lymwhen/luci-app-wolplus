@@ -119,8 +119,8 @@ msgstr "请先保存并应用您的设置"
 msgid "Agent Token"
 msgstr "Agent 令牌"
 
-msgid "wol-agent token - required for status and shutdown"
-msgstr "wol-agent 令牌 —— 在线状态检测与远程关机需要"
+msgid "wol-agent token - required for shutdown"
+msgstr "wol-agent 令牌 —— 远程关机需要（状态查询不需要）"
 
 msgid "Agent Token (leave empty to clear)"
 msgstr "Agent 令牌（留空清除）"
@@ -137,6 +137,12 @@ msgstr "App API 令牌"
 msgid "Must match the rtoken in the app router settings"
 msgstr "必须与 App「路由器配置」中的 rtoken 保持一致"
 
+msgid "Leave empty to disable the router API: the app can no longer wake or create sessions."
+msgstr "留空则路由器代理 API 停用：App 将无法通过路由器唤醒或创建会话。"
+
+msgid "Set the Agent Token to enable shutdown"
+msgstr "配置该设备的 Agent 令牌后才能关机"
+
 msgid "Install the Windows Agent on each PC to enable online status, performance charts, remote shutdown and command execution."
 msgstr "在每台电脑上安装 Windows Agent，即可获取在线状态、性能图表、远程关机与命令执行能力。"
 
@@ -146,8 +152,8 @@ msgstr "将 wol-agent.exe 放入固定目录，例如 C:\\wol-agent\\"
 msgid "Create C:\\wol-agent\\config.toml beside it holding the shared token"
 msgstr "在其同级目录创建 C:\\wol-agent\\config.toml，写入两端共用的令牌"
 
-msgid "The agent listens on port 32249 (config.toml key \"port\"). Its token must equal the token of this device in the app PC settings, otherwise every request answers 401."
-msgstr "Agent 默认监听 32249 端口（config.toml 的 port 项）。其中的 token 必须与 App「电脑配置」里该设备的 token 一致，否则所有请求都会返回 401。"
+msgid "The agent listens on port 32249 (config.toml key \"port\"). Its token must equal the token of this device in the app PC settings, otherwise every request except the status check answers 401."
+msgstr "Agent 默认监听 32249 端口（config.toml 的 port 项）。其中的 token 必须与 App「电脑配置」里该设备的 token 一致，否则除状态查询外的请求都会返回 401。"
 
 msgid "Save"
 msgstr "保存"
