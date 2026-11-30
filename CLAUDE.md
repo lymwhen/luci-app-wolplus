@@ -44,7 +44,7 @@ luci-app-wolplus/
 │   ├── etc/uci-defaults/…            # 首启兜底（CGI 权限、lua 解释器、api 节）
 │   ├── usr/share/rpcd/acl.d/…        # rpcd ACL
 │   └── www/cgi-bin/rapi              # 路由器代理 CGI（rapi/v1，Bearer rtoken）
-├── wol-agent/                        # 电脑端代理（Go），9.4 MB 单文件
+├── wol-agent/                        # 电脑端代理（Go），6.8 MB 单文件
 │   ├── main.go                       # status/stats/shutdown/session/state + withAuth
 │   ├── commands.go                   # config.toml + 命令执行 + 任务台账
 │   ├── process_windows.go            # DETACHED_PROCESS 启动 / 进程树终止
@@ -117,14 +117,14 @@ entry({"admin", "services", "wolplus"}, template("wolplus/index"), ...)
 ```powershell
 # 需要 Go 1.23+（go.mod 声明 1.23），安装 https://go.dev/dl/
 cd wol-agent
-go build -ldflags="-s -w" -o wol-agent.exe   # 9.4 MB（Release 资产即此产物）
+go build -ldflags="-s -w" -o wol-agent.exe   # 6.8 MB（Release 资产即此产物）
 upx --best wol-agent.exe                       # 可选压缩
 ```
 
 ### API
 
 ```
-# 全部端点统一 withAuth（Authorization: Bearer <token>），未配置 token 时一律 401
+# withAuth 覆盖除 status 外的全部端点；/api/v1/status 免鉴权（路由器据此判在线）
 GET  /api/v1/status    → 200 {"online":true,"hostname":"DESKTOP-XX","os":"windows",
                               "uptime":3600,"system_uptime_secs":432000}
 GET  /api/v1/stats     → CPU/内存/GPU/磁盘/网卡实时性能
@@ -144,15 +144,16 @@ INSTANT 捕获 stdout/stderr，15 秒超时强杀整棵进程树；LONG_RUNNING 
 Agent 观察 3 秒宽限期：进程提前退出 → FAILED（附 stderr），存活 → SUCCESS，且进程
 在 Agent 退出后仍存活。无并发数量限制；台账只记录存活进程（含运行中的 INSTANT），
 进程退出/被停止即从台账销账，终态结果保留 10 分钟供 status 轮询读取。
-鉴权覆盖**全部** `api/v1` 端点（401=令牌错误或未配置）；LuCI 页面通过 UCI 中每台设备的
-`token` 字段携带令牌，未填令牌时 `status` 会把 Agent 的 401 响应原样返回，页面据此显示空心橙环。
+鉴权覆盖 `api/v1` 端点，**`/api/v1/status` 是唯一免鉴权端点**（设计如此：未配置令牌的电脑
+也要能判在线，返回的只有 hostname/os/uptime）。关机、性能、命令、会话态仍需令牌，不匹配一律 401。
+LuCI 页面里未填令牌的设备**关机按钮置灰**（`syncShutdownBtn`）；空心橙环只可能来自旧版 Agent。
 
 **配置优先级**：命令行 > 环境变量 > 配置文件 > 默认值。
 
 | 项 | 命令行 | 环境变量 | config.toml | 默认 |
 |----|--------|----------|-------------|------|
 | 端口 | `--port` | — | `port` | `32249` |
-| 令牌 | `--token` | `WOL_AGENT_TOKEN` | `token` | 空（此时全部接口 401） |
+| 令牌 | `--token` | `WOL_AGENT_TOKEN` | `token` | 空（此时除 `/api/v1/status` 外全部 401） |
 
 `config.toml` 查找顺序：`--config` → exe 同目录 → 进程工作目录；解析器只认顶层 `key = "value"`
 （`scripts` 见 `parseFlatToml`，注释与表头忽略）。
@@ -165,7 +166,7 @@ nssm install WolAgent "C:\path\to\wol-agent.exe" --port 32249
 nssm set WolAgent Start SERVICE_AUTO_START
 nssm start WolAgent
 
-# 必须在 exe 同目录放 config.toml，否则所有接口 401：
+# 必须在 exe 同目录放 config.toml，否则除 status 外的接口全部 401：
 #   port = "32249"
 #   token = "与 App devices.toml 的 token、LuCI 设备 Agent 令牌一致的字符串"
 ```
@@ -282,6 +283,20 @@ XHR.prototype.post = function(url, data, callback) {
 **现象**：暗色模式下菜单项出现灰色边框。
 **原因**：Luci 暗色模式 CSS 有全局规则 `button { border: 1px solid #3c3c3c !important; }`，覆盖了自定义的 `border: none`。
 **解决**：自定义按钮必须用 `border: none !important` 反制，只作用于精确的 class 选择器下（如 `.md-dropdown button`）。
+同类：`<button>` 在 `display:flex` 下还会被继承来 `justify-content:center`，于是菜单每一行的"图标+文字"整组各自居中，图标列左右错位。凡是自己拼 flex 布局的按钮，**必须显式写 `justify-content:flex-start`**。
+
+### 9. 清除令牌（rtoken / Agent 令牌）时保存失败
+
+**现象**：LuCI 页面把 App API 令牌或某台设备的 Agent 令牌清空后点保存，前端提示"保存失败"，后台其实是 HTTP 500，异常为 `attempt to call method 'del' (a nil value)`。
+**原因**：`luci.model.uci.cursor` 只有 `delete`，**没有 `del`**。填写走 `x:set` 一切正常，只有"留空即清除"的 else 分支会炸——所以只测"填写并保存"必然漏掉。
+**解决**：用 `x:delete(...)`，并且先 `x:get(...)` 判断存在再删，让"重复清空"保持幂等（`set_token` / `set_rapi_token` 已按此实现）。
+**教训**：任何"留空 / 删除 / 取消"分支都必须单独跑一次，不能只测正向路径。
+
+### 10. 内联 onclick 调不到函数
+
+**现象**：App API 令牌卡片点不开、设备菜单里的 Agent 令牌项点了没反应，页面上没有任何可见报错。
+**原因**：`toggleRapi / editToken / saveRapiToken` 曾被写在 `window.addEventListener('load', function(){…})` 回调**内部**，属于函数局部作用域；而 HTML 内联 `onclick=` 只能解析全局函数 → `ReferenceError` 静默失败。
+**解决**：凡是被内联 `onclick` 引用的函数，必须定义在 `<script>` 顶层。自检方法：列出 markup 里所有 `on*="fn("` 的函数名，再确认每个 `function fn` 的定义位置都不在任何 addEventListener 回调的花括号内。
 
 ## 部署清单
 

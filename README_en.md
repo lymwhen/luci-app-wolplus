@@ -12,7 +12,7 @@ flow from a phone: **wake the PC → create a desktop session → run a command 
 
 - **One ipk on the router**: wake, authenticated API and session creation are all built in — **no Python, no Docker on the router**
 - **Nothing changes on the PC**: no registry edits, NLA stays enabled, no service restarts, no admin rights; just drop `wol-agent.exe` in a folder
-- **Token authenticated everywhere**: router `rtoken` and PC `token` are configured independently; without them every endpoint answers 401
+- **Token authenticated**: router `rtoken` and PC `token` are configured independently; without them the matching endpoint answers 401. The one exception is the PC `/api/v1/status` (online / OS / uptime), which is public by design
 
 ---
 
@@ -22,7 +22,7 @@ flow from a phone: **wake the PC → create a desktop session → run a command 
 |------------|------|--------------|
 | Wake-on-LAN | app → router `rapi/v1/wake` → `etherwake` magic packet | plugin installed, NIC WOL enabled in BIOS |
 | Session on a cold machine | wake → wait until online → `rapi/v1/session/create` | as above + Remote Desktop enabled |
-| Online status | app → PC `/api/v1/status` | `wol-agent` running |
+| Online status | app / router → PC `/api/v1/status` (no token) | `wol-agent` running |
 | Remote shutdown | PC `/api/v1/shutdown` (`shutdown /s /t 5`) | as above |
 | Hardware metrics | PC `/api/v1/stats` (CPU / RAM / GPU / disks / NICs) | as above |
 | Remote commands | PC `/api/v1/command/*` | as above + `token` configured |
@@ -64,7 +64,7 @@ no port forwarding. The network config must contain `socks5_proxy = "socks5://0.
 | Component | Where | Purpose |
 |-----------|-------|---------|
 | `luci-app-wolplus` ipk | router | LuCI page, `rapi/v1` router agent, `wol-rdp-login` static RDP client, zh-cn translations |
-| `wol-agent.exe` | each PC | single Go binary (~9.4 MB) exposing `api/v1` |
+| `wol-agent.exe` | each PC | single Go binary (~6.8 MB) exposing `api/v1` |
 | `nssm` | each PC | runs `wol-agent.exe` as an auto-start Windows service |
 | EasyTier app | phone / PC | the UI and both config entry points (PC page `devices.toml`, router page `routers.toml`) |
 
@@ -124,8 +124,8 @@ Enable Remote Desktop (System Properties → Remote) for the session feature.
 ### 4.4 Devices in the LuCI page (optional)
 
 The page owns the device list and the control plane: add / reorder / delete devices, wake, poll the status,
-shut down, set `rtoken` and download the agent. Fill in **Agent Token** per device, otherwise that device shows
-a hollow amber dot (HTTP 401 — reachable but the token differs). Commands, the background task ledger, performance
+shut down, set `rtoken` and download the agent. **Agent Token** is only needed for remote shutdown: leave it empty and that
+device's power button is greyed out, while the online status still works (`/api/v1/status` needs no token). Commands, the background task ledger, performance
 charts and session creation are driven by the app against both agents directly; the page exposes none of them.
 The app keeps its own list in `devices.toml`, and the page always talks to port 32249.
 
@@ -210,7 +210,7 @@ Task Scheduler, not of the agent, so they are absent from the ledger and cannot 
 (`taskkill /IM Orca.exe /F`). The full walkthrough is part of the app under Help → PC — Remote commands.
 ## 6. API reference
 
-Every endpoint expects `Authorization: Bearer <token>`; anything else returns 401.
+Every endpoint except `/api/v1/status` expects `Authorization: Bearer <token>`; anything else returns 401.
 
 ### 6.1 Router agent `rapi/v1` (base `http://<router>/cgi-bin/rapi`)
 
@@ -262,7 +262,7 @@ Precedence: flags > environment > `config.toml` > defaults.
 | Setting | Flag | Environment | config.toml | Default |
 |---------|------|-------------|-------------|---------|
 | port | `--port` | — | `port` | `32249` |
-| token | `--token` | `WOL_AGENT_TOKEN` | `token` | empty → every endpoint 401 |
+| token | `--token` | `WOL_AGENT_TOKEN` | `token` | empty → every endpoint except `/api/v1/status` answers 401 |
 
 `config.toml` lookup order: `--config` path → next to the executable → current working directory.
 Only top-level `key = "value"` lines are parsed (comments and table headers are ignored).
@@ -306,7 +306,7 @@ which already embeds the translation.
 |---------|---------------|
 | A feature is missing or behaves differently from this document | the three pieces (ipk, wol-agent, app) evolve together; an old build may lack an endpoint or still use a renamed config key — update all three to their latest release and retry |
 | App says "Authentication failed. Check the token on both ends" | tokens differ; compare `uci get wolplus.main.rtoken` and `token` in `config.toml` |
-| Hollow amber status dot in the LuCI page | the PC answered 401 — set the device's Agent Token |
+| Hollow amber status dot in the LuCI page | an older agent still requires a token for `/status` — update the agent or set the device's Agent Token |
 | Page shows offline although the PC is on | missing Agent Token, wrong `ip`/port, or a firewall blocking 32249 |
 | Wake does nothing | NIC WOL disabled in BIOS, Windows Fast Startup, or the packet crosses a VLAN boundary |
 | Session creation times out | 3389 not listening (Remote Desktop off / TermService stopped), Windows Home has no RDP server, firewall; check `/tmp/wol-rdp-<ip>.log` |

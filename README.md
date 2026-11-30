@@ -12,7 +12,7 @@ OpenWrt LuCI 插件 + Windows 后台代理 + 路由器内置 RDP 客户端。配
 
 - **路由器只需安装一个 ipk**：唤醒、鉴权接口、会话创建全部内置，**无需 Python、无需 Docker**
 - **电脑零改动**：不改注册表、不关 NLA、不停服务、不需要管理员权限，仅需放置一个绿色 `wol-agent.exe`
-- **全程 Token 鉴权**：路由器 `rtoken` 与电脑 `token` 独立配置，未配置时所有接口一律 401
+- **Token 鉴权**：路由器 `rtoken` 与电脑 `token` 独立配置，未配置时对应接口一律 401；唯一例外是电脑 `/api/v1/status`（在线 / 系统 / 开机时间）免鉴权
 
 ---
 
@@ -22,7 +22,7 @@ OpenWrt LuCI 插件 + Windows 后台代理 + 路由器内置 RDP 客户端。配
 |------|----------|----------|
 | 网络唤醒（WOL） | App → 路由器 `rapi/v1/wake` → `etherwake` 魔术包 | 路由器装本插件；网卡 BIOS 开启 WOL |
 | 关机后重新开机（冷启动）建会话 | 唤醒 → 等待上线 → `rapi/v1/session/create` | 同上 + 电脑开启远程桌面 |
-| 在线状态检测 | App → 电脑 `/api/v1/status` | 电脑运行 `wol-agent` |
+| 在线状态检测 | App / 路由器 → 电脑 `/api/v1/status`（免鉴权） | 电脑运行 `wol-agent` |
 | 远程关机 | App → 电脑 `/api/v1/shutdown`（`shutdown /s /t 5`） | 同上 |
 | 硬件性能监控 | App → 电脑 `/api/v1/stats`（CPU/内存/GPU/磁盘/网卡） | 同上 |
 | 远程命令执行 | App → 电脑 `/api/v1/command/*` | 同上 + 配置 `token` |
@@ -66,7 +66,7 @@ OpenWrt LuCI 插件 + Windows 后台代理 + 路由器内置 RDP 客户端。配
 | 组件 | 运行位置 | 说明 |
 |------|----------|------|
 | `luci-app-wolplus` ipk | 路由器 | LuCI 页面 + `rapi/v1` 路由器代理 + `wol-rdp-login` 静态 RDP 客户端 + 简体中文翻译 |
-| `wol-agent.exe` | 每台电脑 | Go 编写的单文件服务（约 9.4 MB），提供 `api/v1` 接口 |
+| `wol-agent.exe` | 每台电脑 | Go 编写的单文件服务（约 6.8 MB），提供 `api/v1` 接口 |
 | `nssm` | 每台电脑 | 把 `wol-agent.exe` 注册为 Windows 服务（开机自启、崩溃自拉起） |
 | EasyTier App | 手机 / PC | 用户界面与配置入口（电脑页 `devices.toml`、路由器页 `routers.toml`） |
 
@@ -144,7 +144,7 @@ Windows **Home 版没有 RDP 服务端**，无法使用会话创建，其余功�
 ### 4.4 路由器页面：登记设备（可选）
 
 LuCI 页面负责的是**设备清单与控制面**：增删改与排序设备、唤醒、查看在线状态、远程关机，以及设置 `rtoken`
-和下载 Agent。**Agent 令牌**必须填，否则该电脑状态显示为空心橙环（401，表示电脑可达但令牌不匹配）。
+和下载 Agent。**Agent 令牌**只被远程关机需要：未填写时该电脑的关机按钮为灰色，在线状态照常显示（`/api/v1/status` 免鉴权）。
 命令执行、后台任务台账、性能图表与创建桌面会话都由 App 直接调用两端接口完成，页面不提供这些入口。
 App 侧的设备清单在 `devices.toml` 里维护，两边相互独立、可只配一边（页面固定使用 32249 端口）。
 
@@ -245,7 +245,7 @@ GUI 进程不是代理的子进程，因此**不出现在后台任务台账中**
 
 ## 六、接口参考
 
-所有接口只接受 `Authorization: Bearer <token>`；不匹配一律 `401`。
+除 `/api/v1/status` 外的接口只接受 `Authorization: Bearer <token>`；不匹配一律 `401`。
 
 ### 6.1 路由器代理 `rapi/v1`（基址 `http://<router>/cgi-bin/rapi`）
 
@@ -295,7 +295,7 @@ wol-rdp-login --host IP [--port 3389] --user USER (--pass P | --pass-file PATH)
 | 配置项 | 命令行 | 环境变量 | config.toml | 默认 |
 |--------|--------|----------|-------------|------|
 | 端口 | `--port` | — | `port` | `32249` |
-| 令牌 | `--token` | `WOL_AGENT_TOKEN` | `token` | 空（此时所有接口 401） |
+| 令牌 | `--token` | `WOL_AGENT_TOKEN` | `token` | 空（此时除 `/api/v1/status` 外全部 401） |
 
 `config.toml` 查找顺序：`--config` 指定路径 → 可执行文件同级 → 进程工作目录。
 解析器只支持顶层 `key = "value"`（`#` 注释、表头会被忽略）。
@@ -338,7 +338,7 @@ py -3 scripts\build_ipk.py
 
 ```powershell
 cd wol-agent
-go build -ldflags="-s -w" -o wol-agent.exe      # 约 9.4 MB
+go build -ldflags="-s -w" -o wol-agent.exe      # 约 6.8 MB
 upx --best wol-agent.exe                        # 可选压缩
 ```
 
@@ -356,7 +356,7 @@ upx --best wol-agent.exe                        # 可选压缩
 |------|-----------|
 | 某功能不存在 / 接口行为与文档对不上 | 三件套（ipk、wol-agent、App）同步演进，旧版本可能缺少接口或仍用改名前的配置项；请先把三者都升级到各自最新 Release 再复现 |
 | App 提示「认证失败，请检查两端配置」 | 两端 token 不一致，或 LuCI 页面未设置 `rtoken`。可对照 `uci get wolplus.main.rtoken` 与电脑 `config.toml` 的 `token` |
-| LuCI 页面设备状态为**空心橙环** | 电脑可达但返回 401：该设备的 Agent 令牌未填或填错 |
+| LuCI 页面设备状态为**空心橙环** | 该电脑运行的是旧版 Agent（status 仍要令牌）：升级 Agent，或为其填写 Agent 令牌 |
 | 页面显示离线但电脑开着 | 未填 Agent 令牌（全部接口需鉴权），或 `ip`/端口不对、防火墙拦 32249 |
 | 唤醒后没有反应 | BIOS/UEFI 未启用网卡 Wake-on-LAN、Windows「快速启动」干扰、跨 VLAN 需定向广播唤醒包 |
 | 创建会话超时 | 3389 未监听（未开远程桌面 / TermService 停止）、Windows Home 无 RDP 服务端、防火墙拦 3389；查 `/tmp/wol-rdp-<ip>.log` |

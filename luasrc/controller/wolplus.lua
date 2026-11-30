@@ -223,8 +223,9 @@ function set_token(sections)
     tok = tok:gsub("%s", "")
     if tok ~= "" then
         x:set("wolplus", sections, "token", tok)
-    else
-        x:del("wolplus", sections, "token")
+    elseif x:get("wolplus", sections, "token") then
+        -- clearing an already empty option is a no-op; uci has no "del", only "delete"
+        x:delete("wolplus", sections, "token")
     end
     x:save("wolplus"); x:commit("wolplus")
     luci.http.prepare_content("application/json")
@@ -244,8 +245,8 @@ function set_rapi_token()
     end
     if tok ~= "" then
         x:set("wolplus", "main", "rtoken", tok)
-    else
-        x:del("wolplus", "main", "rtoken")
+    elseif x:get("wolplus", "main", "rtoken") then
+        x:delete("wolplus", "main", "rtoken")
     end
     x:save("wolplus"); x:commit("wolplus")
     luci.http.prepare_content("application/json")
