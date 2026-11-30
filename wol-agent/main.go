@@ -94,6 +94,7 @@ func gb(b uint64) float64 {
 	return math.Round(float64(b)/1073741824*10) / 10
 }
 
+// handleStatus reports liveness plus OS / uptime. No bearer token required.
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	hostname, _ := os.Hostname()
 	resp := StatusResponse{
@@ -710,7 +711,10 @@ func main() {
 
 	registerCommandRoutes()
 
-	http.HandleFunc("/api/v1/status", withAuth(handleStatus))
+	// /api/v1/status is deliberately public: the router probes online / os / uptime
+	// without a token, so a device with no token configured still shows as online.
+	// Everything that can act on the machine stays behind withAuth.
+	http.HandleFunc("/api/v1/status", handleStatus)
 	http.HandleFunc("/api/v1/shutdown", withAuth(handleShutdown))
 	http.HandleFunc("/api/v1/stats", withAuth(handleStats))
 	http.HandleFunc("/api/v1/session/state", withAuth(handleSessionState))
@@ -724,7 +728,7 @@ func main() {
 	if strings.TrimSpace(settings.APIToken) != "" {
 		log.Printf("API auth: enabled (bearer token configured)")
 	} else {
-		log.Printf("API auth: no token configured - every endpoint will answer 401")
+		log.Printf("API auth: no token configured - every endpoint except /api/v1/status will answer 401")
 	}
 	log.Printf("wol-agent listening on %s", addr)
 	if err := http.ListenAndServe(addr, nil); err != nil {
