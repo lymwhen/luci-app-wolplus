@@ -8,9 +8,15 @@
 *.json      text eol=lf
 *.md        text eol=lf
 *.lock      text eol=lf
+*.po        text eol=lf
 *.c         text eol=lf
 *.h         text eol=lf
 *.toml      text eol=lf
+.gitattributes text eol=lf
+Makefile      text eol=lf
+root/etc/uci-defaults/luci-app-wolplus text eol=lf
+root/etc/config/wolplus text eol=lf
+install.bat   text eol=crlf
 rapi        text eol=lf
 wol-rdp-login.py text eol=lf
 

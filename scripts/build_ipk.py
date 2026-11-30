@@ -6,8 +6,11 @@ Format: gzipped tar (OpenWrt 24.10+ / ImmortalWrt compatible)
 Requires: Python 3.5+ (tarfile, io, os — all stdlib)
 """
 
-import os, io, tarfile
+import os, io, sys, tarfile
 from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lmo as lmo_mod
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_DIR = os.path.join(PROJECT_ROOT, "build")
@@ -18,6 +21,26 @@ PKG_VER = "2.2"
 PKG_REL = datetime.now().strftime("%Y%m%d.%H%M")
 PKG_ARCH = os.environ.get("WOLPLUS_PKG_ARCH", "aarch64_cortex-a53")
 SOURCE_DATE_EPOCH = str(int(datetime.now().timestamp()))
+
+# --- i18n: po/zh_Hans -> build/wolplus.zh-cn.lmo, generated at packaging time.
+# LuCI only reads the binary .lmo; shipping it inside the main ipk makes a plain
+# "opkg install" a fully working Chinese UI (no extra luci-i18n package needed).
+PO_SRC = "po/zh_Hans/wolplus.po"
+LMO_TMP = "build/wolplus.zh-cn.lmo"
+LMO_DEST = "usr/lib/lua/luci/i18n/wolplus.zh-cn.lmo"
+
+
+def build_lmo():
+    src = os.path.join(PROJECT_ROOT, PO_SRC)
+    if not os.path.exists(src):
+        print(f"  WARN: {PO_SRC} missing, ipk ships no translation")
+        return None
+    os.makedirs(os.path.join(PROJECT_ROOT, "build"), exist_ok=True)
+    out = os.path.join(PROJECT_ROOT, LMO_TMP)
+    size, n = lmo_mod.write_lmo(lmo_mod.parse_po(src), out)
+    print(f"  + {LMO_TMP}  ({n} entries, {size} bytes)")
+    return out
+
 
 # --- files to package: (source_relpath, dest_abspath, perms) ---
 FILES = [
@@ -34,6 +57,7 @@ FILES = [
     ("root/usr/share/rpcd/acl.d/luci-app-wolplus.json", "usr/share/rpcd/acl.d/luci-app-wolplus.json", 0o644),
     # rapi CGI (must be executable) + session login helper
     ("root/www/cgi-bin/rapi",                    "www/cgi-bin/rapi",                           0o755),
+    ("__LMO__",                                LMO_DEST,                                     0o644),
     # headless RDP login client: built by scripts/build_rdp_login.ps1 (Docker cross
     # build of wol-rdp/), NOT tracked in git -> packaging fails without it
     ("root/usr/share/wolplus/wol-rdp-login",     "usr/share/wolplus/wol-rdp-login",             0o755),
@@ -82,7 +106,7 @@ def build_control_tar():
             "chmod 755 /usr/share/wolplus/wol-rdp-login 2>/dev/null\n"
             "rm -f /usr/share/wolplus/wol-rdp-login.py\n"
             "rm -f /www/cgi-bin/wolplus-api 2>/dev/null\n"
-            "if ! uci -q get wolplus.main; then uci -q set wolplus.main=api; uci -q commit wolplus; fi\n"
+            "if ! uci -q get wolplus.main >/dev/null 2>&1; then uci -q set wolplus.main=api; uci -q commit wolplus; fi\n"
             "if ! uci -q get uhttpd.main.interpreter | grep -q '\\.lua=/usr/bin/lua'; then\n"
             "\tuci -q add_list uhttpd.main.interpreter='.lua=/usr/bin/lua'\n"
             "\tuci commit uhttpd\n"
@@ -150,6 +174,10 @@ def build_data_tar():
 
 def main():
     check_required_binaries()
+    lmo_path = build_lmo()
+    rel = os.path.relpath(lmo_path, PROJECT_ROOT).replace(os.sep, "/") if lmo_path else None
+    FILES[:] = [(rel if s == "__LMO__" else s, d, p) for s, d, p in FILES
+                if s != "__LMO__" or rel]
     os.makedirs(BUILD_DIR, exist_ok=True)
 
     debian_binary = b"2.0\n"
@@ -181,6 +209,14 @@ def main():
 
     size_kb = os.path.getsize(ipk_path) / 1024
     print(f"\n  -> {ipk_path}  ({size_kb:.1f} KB)")
+
+    # Stable alias so that README/页面 can use a never-changing
+    # releases/latest/download/<name>.ipk link; the opkg version inside stays
+    # timestamped so upgrades are still recognised.
+    alias = os.path.join(BUILD_DIR, f"{PKG_NAME}_{PKG_ARCH}.ipk")
+    with open(ipk_path, "rb") as src, open(alias, "wb") as dst:
+        dst.write(src.read())
+    print(f"  -> {alias}  (stable link target)")
 
     # Also create raw data.tar.gz for manual extraction
     tgz_name = f"{PKG_NAME}_{PKG_VER}-{PKG_REL}_raw.tar.gz"

@@ -6,3 +6,5 @@ wol-agent/wol-agent
 
 # built by scripts/build_rdp_login.ps1 (Docker cross build)
 root/usr/share/wolplus/wol-rdp-login
+
+__pycache__/
