@@ -18,7 +18,7 @@ Windows 禁止服务用 `SetTokenInformation(TokenSessionId)` 跨会话投递（
 | 源码 | `wol-rdp/`（Rust + [IronRDP](https://github.com/Devolutions/IronRDP) 0.17） |
 | 产物 | `root/usr/share/wolplus/wol-rdp-login`，**3.2 MB，aarch64，statically linked, stripped** |
 | 构建 | `scripts/build_rdp_login.ps1`（Docker 交叉编译，约 60–90 s） |
-| 打包 | 产物不入 git；`build_ipk.py` 缺产物即失败；版本号含时间戳避免 opkg 跳过安装 |
+| 打包 | 产物不入 git；`build_ipk.py` 缺产物即失败；版本号含时间戳避免 opkg 跳过安装；同时输出稳定别名 `luci-app-wolplus_<arch>.ipk` 供 `releases/latest/download` 长期链接使用；简体中文 `.lmo` 由 `scripts/lmo.py` 从 po 生成并随包内置 |
 | 运行时依赖 | **零**。不需要 python / pip / lua-openssl，不依赖 musl 版本 |
 | NLA | **保留**（CredSSP），PC 侧 `UserAuthentication` 全程为 1 |
 
