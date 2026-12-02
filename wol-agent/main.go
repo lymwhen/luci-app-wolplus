@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -100,7 +99,7 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 	resp := StatusResponse{
 		Online:   true,
 		Hostname: hostname,
-		OS:       runtime.GOOS,
+		OS:       osDisplayName(),
 		Uptime:   int64(time.Since(startTime).Seconds()),
 	}
 	if info, err := host.Info(); err == nil && info.Uptime > 0 {
