@@ -130,3 +130,32 @@ lossy_compression: true, codecs: client_codecs_capabilities(&[]) })`（空配置
 5. 同日重复构建必须递增版本号，否则 `opkg install` 静默跳过，路由器仍跑旧二进制。
 6. 判读 Windows 侧行为时**不要相信 LSM 的「源网络地址」**——它会被后续事件继承。用通道集合
    （mstsc 会开 cliprdr/rdpdr/rdpsnd/DisplayControl）或 RdpCoreTS 的连接事件来归属连接。
+
+## 9. Go 版本（wol-rdp-go）
+
+> 2026-12-02 新增。目的：**覆盖 Rust 版编不了的 mips/mipsle 机型**（ring 的汇编后端仅支持
+> x86/x86_64/arm/aarch64），并且构建不再依赖 Docker。Rust 版（`wol-rdp/`）**保留**，
+> 两者产物同名同路径（`root/usr/share/wolplus/wol-rdp-login`），二选一构建即可。
+
+| 项 | 值 |
+|---|---|
+| 源码 | `wol-rdp-go/`（Go + [grdp](https://github.com/tomatome/grdp)） |
+| 依赖 | `grdp-fork/`（本仓内补丁副本，改动清单见 `grdp-fork/PATCH.md`；go.mod 用 replace 指向它） |
+| 产物 | 4.8–5.9 MB（strip + `-s -w`；UPX 可压回 ~2 MB） |
+| 构建 | `scripts/build_rdp_login_go.ps1 -Arch arm64`（纯 Go 交叉编译，`CGO_ENABLED=0`，秒级，无需 Docker） |
+| 已验证架构 | linux/arm64、arm、386、amd64、mips、mipsle 全部编译通过 |
+| 接口 | CLI 参数、stdout 前缀、退出码与 Rust 版逐字对齐，rapi / session/log 零改动 |
+
+### 与 Rust 版的行为差异
+
+- 无 fast-path 泵统计行（grdp 不暴露 PDU 计数），hold 期间由 grdp 内部读循环排空 socket，等价 3.1；
+- NLA 失败传播已在 fork 中修复（x224/tpkt 原来只 `glog.Error` 不发事件，会挂到总超时）；
+- 剪贴板/文件流为 no-op 桩（无头登录不需要）；
+- Kerberos 域账号同样不支持（CredSSP 走 NTLMv2，与 Rust 版一致）；
+- `--no-nla` 请求 PROTOCOL_SSL，凭据经 ClientInfo 自动登录。
+
+### 待办
+
+- [ ] 真机回归：Win11 23H2+/24H2 的 NLA（grdp 的 pubKeyAuth 实现未经大范围验证）；
+- [ ] mipsle 机型（redmi_ax5 / qihoo_360v6 / zn_m2）实测；
+- [ ] 通过后把 `Makefile` 的 `LUCI_PKGARCH` 恢复为 `all`（二进制改由各自机型构建时注入）。

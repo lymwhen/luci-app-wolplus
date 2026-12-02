@@ -12,6 +12,7 @@
 *.c         text eol=lf
 *.h         text eol=lf
 *.toml      text eol=lf
+*.go        text eol=lf
 .gitattributes text eol=lf
 Makefile      text eol=lf
 root/etc/uci-defaults/luci-app-wolplus text eol=lf

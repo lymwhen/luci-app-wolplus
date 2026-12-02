@@ -20,7 +20,7 @@ EasyTier App ──────────────────────�
 │   ├─ POST v1/wake           → etherwake 魔术包           │   │   POST /api/v1/shutdown      │
 │   ├─ POST v1/session/create → flock + wol-rdp-login ────┼──▶│   GET  /api/v1/session/state │
 │   └─ GET  v1/session/log    → /tmp/wol-rdp-<ip>.log     │3389│  POST /api/v1/command/*     │
-│ /usr/share/wolplus/wol-rdp-login (Rust 静态二进制)       │   │   （全部端点 withAuth）       │
+│ /usr/share/wolplus/wol-rdp-login (Rust/Go 静态二进制，二选一)       │   │   （全部端点 withAuth）       │
 │ /usr/lib/lua/luci/i18n/wolplus.zh-cn.lmo（随包内置）     │   └─────────────────────────────┘
 └────────────────────────────────────────────────────────┘
 ```
@@ -30,7 +30,7 @@ EasyTier App ──────────────────────�
 
 ```
 luci-app-wolplus/
-├── Makefile                          # OpenWrt 构建系统描述（LUCI_PKGARCH=aarch64_cortex-a53）
+├── Makefile                          # OpenWrt 构建系统描述（LUCI_PKGARCH=all；wol-rdp-login 由构建方注入）
 ├── README.md / README_en.md          # 用户向：功能、安装、devices.toml、接口参考、FAQ
 ├── luasrc/
 │   ├── controller/wolplus.lua        # 路由与页面端点（11 个）
@@ -54,8 +54,12 @@ luci-app-wolplus/
 ├── wol-rdp/                          # 路由器内置 RDP 客户端（Rust + ironrdp，静态 musl）
 │   ├── src/main.rs
 │   └── build.sh
+├── wol-rdp-go/                       # 同上功能的 Go 实现（grdp，纯 Go 交叉编译，可覆盖 mips）
+│   ├── main.go                       # CLI/输出/退出码与 Rust 版逐字对齐
+│   └── grdp-fork/                    # tomatome/grdp 补丁副本（见其 PATCH.md）
 ├── scripts/
 │   ├── build_rdp_login.ps1           # Docker 交叉编译 → root/usr/share/wolplus/wol-rdp-login
+│   ├── build_rdp_login_go.ps1        # Go 版交叉编译（-Arch arm64|mipsle|...，无需 Docker）
 │   ├── build_ipk.py                  # 免构建系统打包 ipk（自动生成 .lmo、稳定别名文件）
 │   └── lmo.py                        # 纯 Python LMO 读写 + .po 解析（索引必须按 key 哈希升序）
 ├── docs/

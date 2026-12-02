@@ -8,3 +8,6 @@ wol-agent/wol-agent
 root/usr/share/wolplus/wol-rdp-login
 
 __pycache__/
+
+# stray go build output (artifacts live in build/ + root/ path above)
+wol-rdp-go/wol-rdp-go.exe

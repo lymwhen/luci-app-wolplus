@@ -7,13 +7,14 @@ include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI support for wolplus From sundaqiang
 LUCI_DEPENDS:=+etherwake +curl +lua-cjson
-LUCI_PKGARCH:=aarch64_cortex-a53
+LUCI_PKGARCH:=all
 PKG_VERSION:=2.2
-PKG_RELEASE:=20261129
+PKG_RELEASE:=20261203
 PKG_MAINTAINER:=sundaqiang
 
-include $(TOPDIR)/feeds/luci/luci.mk
-
+# postinst MUST be defined before the luci.mk include: luci.mk calls
+# BuildPackage at its end and its `ifndef .../postinst` guard only sees
+# definitions parsed earlier.
 define Package/luci-app-wolplus/postinst
 #!/bin/sh
 [ "$${IPKG_NO_SCRIPT}" = "1" ] && exit 0
@@ -31,5 +32,7 @@ rm -f /tmp/luci-indexcache
 /etc/init.d/uhttpd restart 2>/dev/null
 exit 0
 endef
+
+include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature
