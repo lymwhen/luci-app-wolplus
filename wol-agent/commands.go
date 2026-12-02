@@ -103,6 +103,7 @@ func loadAgentSettings() {
 const (
 	commandModeInstant     = "INSTANT"
 	commandModeLongRunning = "LONG_RUNNING"
+	commandModeInteractive = "INTERACTIVE"
 
 	commandInstantTimeout  = 15 * time.Second
 	commandLongGracePeriod = 3 * time.Second
@@ -610,6 +611,7 @@ func handleCommandExecute(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Command string `json:"command"`
 		Mode    string `json:"mode"`
+		User    string `json:"user"`
 	}
 	decoder := json.NewDecoder(io.LimitReader(r.Body, commandMaxInputLen+1024))
 	if err := decoder.Decode(&req); err != nil {
@@ -626,12 +628,22 @@ func handleCommandExecute(w http.ResponseWriter, r *http.Request) {
 		writeCommandFailed(w, "command is too long")
 		return
 	}
-	if mode != commandModeInstant && mode != commandModeLongRunning {
-		writeCommandFailed(w, "mode must be INSTANT or LONG_RUNNING")
+	if mode != commandModeInstant && mode != commandModeLongRunning && mode != commandModeInteractive {
+		writeCommandFailed(w, "mode must be INSTANT, LONG_RUNNING or INTERACTIVE")
 		return
 	}
 
 	taskID := randomTaskID()
+	// INTERACTIVE delivers the command into a logged-on user desktop session
+	// instead of the service own Session 0, so the window is actually visible.
+	if mode == commandModeInteractive {
+		if err := launchInteractiveTask(taskID, command, strings.TrimSpace(req.User)); err != nil {
+			writeCommandFailed(w, err.Error())
+			return
+		}
+		writeCommandJSON(w, http.StatusOK, commandResponse{Status: "RUNNING", TaskID: taskID})
+		return
+	}
 	long := mode == commandModeLongRunning
 	cmd, pipes, out, tree, cleanup, err := startCommand(command, long)
 	if err != nil {
