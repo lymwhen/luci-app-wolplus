@@ -223,23 +223,17 @@ rtoken = "<rapi 令牌>"
 |------|--------|------|------|
 | 即时类 | `INSTANT` | `ping -n 4 127.0.0.1`、`sc query Emby`、`net start Emby`、`ipconfig /all` | 自行结束、要拿回显日志；代理 15 秒超时强杀进程树 |
 | 服务类 | `LONG_RUNNING` | `D:\tools\nginx\nginx.exe`、`C:\emby\EmbyServer.exe -nointeractive` | 需要常驻但不需要桌面；以脱离父进程方式启动，代理退出后仍在运行，进入后台任务台账可停止 |
-| 应用类（GUI） | **`INSTANT`** | `schtasks /Run /TN WolAgent-Orca` | 图形界面必须落在用户交互会话，代理直接起的窗口看不见。改为先注册一个「只在用户登录时运行」的计划任务，命令只提交任务，秒级返回，窗口归属计划任务引擎 |
+| 应用类（GUI） | **`INTERACTIVE`** | `C:\Users\me\AppData\Local\Programs\orca\Orca.exe` | 图形界面必须落在用户交互会话，代理直接起的窗口看不见。代理复制该用户的登录令牌并用 `CreateProcessAsUser` 把进程投进桌面会话，环境与双击一致；整棵命令树进后台任务台账，可在 App 里停止 |
 
-应用类的计划任务在电脑上创建（图形界面 `taskschd.msc` 或脚本均可，**无需管理员、不保存密码**），脚本见 EasyTier 仓库
-[`script/register-gui-launcher-task.ps1`](https://github.com/lymwhen/EasyTier/blob/main/script/register-gui-launcher-task.ps1)：
+应用类三条要点：
 
-```powershell
-.\script\register-gui-launcher-task.ps1 -Name Orca -Exe "$env:LOCALAPPDATA\Programs\orca\Orca.exe"
-# 任务名固定为 WolAgent-<Name>：LogonType=Interactive、RunLevel=Limited、并行实例、不计运行时长
-schtasks /Query /TN WolAgent-Orca /FO LIST
-```
+- 命令即 exe 完整路径（可带参数）；**路径含空格时必须先用英文双引号整体包住可执行文件**，否则报 `is not recognized`。
+- 退出码 `3` 属正常：单实例程序（如 Orca）把请求转交给已运行实例后自身退出，窗口已被唤起。
+- 没有交互会话就没有可投递的桌面，冷启动顺序必须是 **开机 → 在线 → 会话 → 起应用**；代理需 `SeTcbPrivilege`（默认 LocalSystem 即满足）。
 
-返回码判读（最容易误判之处）：App 显示成功只代表 `schtasks` 接受了指令。真实结果在电脑上看
-`(Get-ScheduledTaskInfo -TaskName WolAgent-Orca).LastTaskResult`：`0` 为程序正常退出；`3` 通常是单实例
-程序（如 Orca）把请求转交给已运行实例后自身退出、窗口已被唤起，属正常；无交互会话时任务提交仍会成功但不会出现窗口。
-GUI 进程不是代理的子进程，因此**不出现在后台任务台账中**，也无法在 App 里停止（用 `taskkill /IM Orca.exe /F`）。
-
-完整步骤与要点已写进 App 的「帮助 → 电脑 — 远程命令」，可直接复制脚本。
+> **过时方案**：早期以 Windows 计划任务作跳板（先注册 `WolAgent-<短名>`，App 端仍用 `INSTANT` 执行 `schtasks /Run`）。
+> 它已被 `INTERACTIVE` 取代，App 不再提供任何相关入口或提示；研究记录与注册步骤保留在
+> [EasyTier `docs/远程GUI启动.md`](https://github.com/lymwhen/EasyTier/blob/main/docs/远程GUI启动.md) 的「过时方案」一节。
 
 ---
 

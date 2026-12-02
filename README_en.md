@@ -190,24 +190,18 @@ The agent runs as a service in **Session 0**, so the shape of the result depends
 |------|--------|----------|-------|
 | Instant | `INSTANT` | `ping -n 4 127.0.0.1`, `sc query Emby`, `net start Emby`, `ipconfig /all` | finishes by itself and returns the log; the agent kills the tree after 15 s |
 | Service | `LONG_RUNNING` | `D:\tools\nginx\nginx.exe`, `C:\emby\EmbyServer.exe -nointeractive` | a daemon that must stay alive but needs no desktop; started detached, outlives the agent, listed in the background task ledger where it can be stopped |
-| Desktop app | **`INSTANT`** | `schtasks /Run /TN WolAgent-Orca` | a GUI has to run inside an interactive user session, so hand it to Task Scheduler: the command only submits the task, returns in a second and the window belongs to the task engine |
+| Desktop app | **`INTERACTIVE`** | `C:\Users\me\AppData\Local\Programs\orca\Orca.exe` | a GUI has to run inside an interactive user session, so the agent duplicates that user token and starts the process in the session with `CreateProcessAsUser`; the environment matches a double-click and the whole process tree lands in the task ledger, stoppable from the app |
 
-Create the task on the PC — through the Task Scheduler UI (`taskschd.msc`) or with the script
-[`script/register-gui-launcher-task.ps1`](https://github.com/lymwhen/EasyTier/blob/main/script/register-gui-launcher-task.ps1).
-Both need no administrator rights and store no password:
+Three rules for desktop apps:
 
-```powershell
-.\script\register-gui-launcher-task.ps1 -Name Orca -Exe "$env:LOCALAPPDATA\Programs\orca\Orca.exe"
-# fixed task name WolAgent-<Name>: LogonType=Interactive, RunLevel=Limited, parallel instances, no time limit
-schtasks /Query /TN WolAgent-Orca /FO LIST
-```
+- The command is the full exe path (arguments allowed); **when the path contains spaces, wrap the executable in double quotes first**, otherwise it reports `is not recognized`.
+- Exit code `3` is normal: a single-instance app hands the request to the running instance and raises its window.
+- No interactive session means no desktop to deliver into, so a cold machine needs **wake -> online -> session -> app**; the agent requires `SeTcbPrivilege` (the default LocalSystem service already has it).
 
-Reading the result: a green entry in the app only means `schtasks` accepted the submission. The real outcome is
-`(Get-ScheduledTaskInfo -TaskName WolAgent-Orca).LastTaskResult` on the PC — `0` means the program exited with 0,
-`3` usually means a single-instance app handed its request to the running instance and the window was raised (normal).
-Without an interactive session the task is still submitted but no window appears. GUI processes are children of
-Task Scheduler, not of the agent, so they are absent from the ledger and cannot be stopped from the app
-(`taskkill /IM Orca.exe /F`). The full walkthrough is part of the app under Help → PC — Remote commands.
+> **Deprecated**: the earlier route used Windows Task Scheduler as a stepping stone (register `WolAgent-<name>`, then run
+> `schtasks /Run` as an `INSTANT` command). `INTERACTIVE` replaced it and the app no longer exposes anything related;
+> the research and the registration steps live in the deprecated section of
+> [EasyTier `docs/远程GUI启动.md`](https://github.com/lymwhen/EasyTier/blob/main/docs/远程GUI启动.md).
 ## 6. API reference
 
 Every endpoint except `/api/v1/status` expects `Authorization: Bearer <token>`; anything else returns 401.

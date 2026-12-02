@@ -248,7 +248,7 @@ POST /api/v1/shutdown        （需 Bearer token）
 
 GET  /api/v1/session/state   （需 Bearer token）
   → 200 {"has_interactive":true,"sessions":[{"id":1,"name":"Console","user":"u","state":"Active"}]}
-  → WTS 会话枚举；has_interactive 决定计划任务式 GUI 能否落到交互会话
+→ WTS 会话枚举；has_interactive 决定「应用」模式（INTERACTIVE）能否落到交互会话
 ```
 
 #### App 远程命令执行 API
@@ -296,6 +296,8 @@ POST /api/v1/command/stop             Authorization: Bearer <device-token>
   Unix 用 `sh -c`；第一版不含黑名单与目录限制
 - INSTANT：捕获 stdout+stderr，15 秒超时后强杀整棵进程树并返回 FAILED；结果内存保留 10 分钟
 - LONG_RUNNING：以完全分离进程启动（Windows `DETACHED_PROCESS`，Unix `setsid`），Agent 退出后进程仍存活；
+- INTERACTIVE：复制目标用户的登录令牌并用 `CreateProcessAsUser` 把进程投进其交互会话（Session 0 的服务起不了可见窗口）；
+  请求体可带可选 `user` 字段用于挑选会话，进程不享受 15 秒超时，整棵命令树进台账并可在 App 停止
   Agent 观察 3 秒宽限期——期间进程退出（如端口被占用）→ FAILED + stderr 摘要，存活 → SUCCESS
 - `/api/v1/command/execute` 本身立即返回 `RUNNING+taskId`，App 每秒轮询 `status` 直到终态
 - 无并发数量限制；台账只记录存活进程（含运行中的 INSTANT 任务），进程退出或被停止即销账
@@ -514,7 +516,7 @@ commands = [
 ]
 ```
 
-`mode` 为 `INSTANT` 或 `LONG_RUNNING`；无 `commands` 字段的设备显示空列表。删除设备块时命令随之消失，
+`mode` 为 `INSTANT`、`LONG_RUNNING` 或 `INTERACTIVE`；无 `commands` 字段的设备显示空列表。删除设备块时命令随之消失，
 导出/导入（设置页）因命令内嵌于 devices.toml 而天然覆盖。
 
 ### EasyTier 轮询策略
