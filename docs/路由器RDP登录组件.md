@@ -161,4 +161,8 @@ lossy_compression: true, codecs: client_codecs_capabilities(&[]) })`（空配置
 - [x] 2026-12-03：`Makefile` 已恢复 `LUCI_PKGARCH:=all`（见 wolplus commit 6977d60）。
 - [x] 2026-12-03：wrt_release 方式一集成通过 GitHub Actions 实测（run 46926138908，
   `jdcloud_ipq60xx_immwrt_mini`）：update 阶段自动 `go build linux/arm64` 注入并成功出固件。
+- [x] 2026-12-03：全链路闭环——RE-SS-01 真机刷入 CI 产出的 mini 固件（包版本 2.2-20261203，
+  Go 版组件由 CI 自动注入），rtoken 配置、rapi CGI、NLA 会话创建全部正常。
+- [x] 2026-12-03：amd64 分支 CI 注入路径验证（run 47016237587，x64_immwrt + wolplus fragment）：
+  `wol-rdp-login 编译完成：linux/amd64 5.1M`。该 run 整体失败系 x64 配置的 host rustc 工具链编译问题，与本组件无关。
 - [ ] mipsle 真机实测：待矩阵中出现启用 wolplus 的 mips 机型时进行（编译已验证）。
