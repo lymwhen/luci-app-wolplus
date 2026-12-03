@@ -306,11 +306,11 @@ wol-rdp-login --host IP [--port 3389] --user USER (--pass P | --pass-file PATH)
 
 ## 七、构建
 
-### 7.1 ipk（Windows / Linux，需要 Docker）
+### 7.1 ipk（Windows / Linux，Go 版免 Docker）
 
 ```powershell
-# 1) 交叉编译路由器内置的 RDP 客户端（aarch64 静态二进制，约 3.2 MB）
-.\scripts\build_rdp_login.ps1        # 产物：root/usr/share/wolplus/wol-rdp-login（已 gitignore）
+# 1) 交叉编译路由器内置的 RDP 客户端（Go 版主线，纯 Go 交叉编译免 Docker，aarch64 静态二进制约 4.9 MB）
+.\scripts\build_rdp_login_go.ps1 -Arch arm64   # 产物：root/usr/share/wolplus/wol-rdp-login（已 gitignore）
 
 # 2) 打包 ipk（无需 OpenWrt 构建系统）
 py -3 scripts\build_ipk.py           # 产物：build/luci-app-wolplus_<ver>_<arch>.ipk
@@ -319,12 +319,12 @@ py -3 scripts\build_ipk.py           # 产物：build/luci-app-wolplus_<ver>_<ar
 
 `build_ipk.py` 会先用 `scripts/lmo.py` 把 `po/zh_Hans/wolplus.po` 编译成
 `build/wolplus.zh-cn.lmo` 一并打进包内（纯 Python 实现，索引按 key 哈希升序排列以满足
-LuCI 运行时的二分查找）。换架构时需修改 `scripts/build_rdp_login.ps1` 的 Docker 镜像与
-`WOLPLUS_PKG_ARCH` 环境变量，例如：
+LuCI 运行时的二分查找）。换架构时 Go 版只需改 `-Arch <GOARCH>` 参数与
+`WOLPLUS_PKG_ARCH` 环境变量（arm64/amd64/386/arm/mips/mipsle 皆可）；Rust 老路线（`build_rdp_login.ps1`，需 Docker）换架构还需更换镜像的 musl 目标。例如：
 
 ```powershell
 $env:WOLPLUS_PKG_ARCH = "x86_64"
-.\scripts\build_rdp_login.ps1   # 镜像需换成对应 musl 目标
+.\scripts\build_rdp_login_go.ps1 -Arch amd64
 py -3 scripts\build_ipk.py
 ```
 
@@ -382,9 +382,11 @@ luci-app-wolplus/
 │   ├── process_windows.go          # DETACHED_PROCESS 启动、进程树终止
 │   ├── sessions_windows.go         # WTS 会话枚举
 │   └── install.bat                 # nssm 服务注册脚本
-├── wol-rdp/                        # 路由器内置 RDP 登录客户端（Rust + ironrdp，静态链接）
+├── wol-rdp/                        # 路由器内置 RDP 登录客户端 · Rust 版（ironrdp 静态链接，需 Docker，历史路线）
+├── wol-rdp-go/                     # 路由器内置 RDP 登录客户端 · Go 版（grdp 纯 Go 交叉编译，现行发布主线）
 ├── scripts/
-│   ├── build_rdp_login.ps1         # Docker 交叉编译 wol-rdp-login
+│   ├── build_rdp_login_go.ps1      # Go 交叉编译 wol-rdp-login（免 Docker，首选）
+│   ├── build_rdp_login.ps1         # Docker 交叉编译 wol-rdp-login（Rust 路线）
 │   ├── build_ipk.py                # 免构建系统打包 ipk（含 .lmo 生成）
 │   └── lmo.py                      # 纯 Python LuCI LMO 读写 + .po 解析
 └── docs/

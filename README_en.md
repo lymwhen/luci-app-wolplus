@@ -272,8 +272,8 @@ Only top-level `key = "value"` lines are parsed (comments and table headers are 
 ## 7. Build
 
 ```powershell
-# 1) router-side RDP client (Docker cross build, ~3.2 MB static aarch64 binary)
-.\scripts\build_rdp_login.ps1      # -> root/usr/share/wolplus/wol-rdp-login (gitignored)
+# 1) router-side RDP client (Go edition, the release line: pure-Go cross build, no Docker, ~4.9 MB static aarch64 binary)
+.\scripts\build_rdp_login_go.ps1 -Arch arm64   # -> root/usr/share/wolplus/wol-rdp-login (gitignored); legacy Rust build: scripts\build_rdp_login.ps1 (Docker)
 
 # 2) ipk, no OpenWrt buildroot required
 py -3 scripts\build_ipk.py         # -> build/luci-app-wolplus_2.2-<ts>_<arch>.ipk
@@ -282,7 +282,7 @@ py -3 scripts\build_ipk.py         # -> build/luci-app-wolplus_2.2-<ts>_<arch>.i
 
 `build_ipk.py` first compiles `po/zh_Hans/wolplus.po` into `build/wolplus.zh-cn.lmo` using the pure
 python writer `scripts/lmo.py`; the index table is sorted by key hash because the LuCI runtime binary
-searches it. For another architecture change the Docker image / `WOLPLUS_PKG_ARCH`, e.g.
+searches it. For another architecture, the Go build only needs `-Arch <GOARCH>` (arm64/amd64/386/arm/mips/mipsle) plus `WOLPLUS_PKG_ARCH`, e.g.
 `$env:WOLPLUS_PKG_ARCH = "x86_64"`.
 
 ```powershell
