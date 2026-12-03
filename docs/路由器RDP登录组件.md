@@ -154,8 +154,11 @@ lossy_compression: true, codecs: client_codecs_capabilities(&[]) })`（空配置
 - Kerberos 域账号同样不支持（CredSSP 走 NTLMv2，与 Rust 版一致）；
 - `--no-nla` 请求 PROTOCOL_SSL，凭据经 ClientInfo 自动登录。
 
-### 待办
+### 验证记录
 
-- [ ] 真机回归：Win11 23H2+/24H2 的 NLA（grdp 的 pubKeyAuth 实现未经大范围验证）；
-- [ ] mipsle 机型（redmi_ax5 / qihoo_360v6 / zn_m2）实测；
-- [ ] 通过后把 `Makefile` 的 `LUCI_PKGARCH` 恢复为 `all`（二进制改由各自机型构建时注入）。
+- [x] 2026-12-03：京东云亚瑟（qualcommax/ipq60xx，aarch64）真机替换 Rust 版二进制，
+  NLA 会话创建实测成功（`SESSION READY ... result=0`）。原 Rust 版备份于设备 `/root/wol-rdp-login.rust.bak`。
+- [x] 2026-12-03：`Makefile` 已恢复 `LUCI_PKGARCH:=all`（见 wolplus commit 6977d60）。
+- [x] 2026-12-03：wrt_release 方式一集成通过 GitHub Actions 实测（run 46926138908，
+  `jdcloud_ipq60xx_immwrt_mini`）：update 阶段自动 `go build linux/arm64` 注入并成功出固件。
+- [ ] mipsle 真机实测：待矩阵中出现启用 wolplus 的 mips 机型时进行（编译已验证）。
