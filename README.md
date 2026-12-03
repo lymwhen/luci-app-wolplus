@@ -165,7 +165,7 @@ interface = "br-lan"
 router_ip = "192.168.2.1"
 agent_port = 32249
 token = "<wol-agent 令牌>"
-rdp_user = "myuser"
+rdp_user = "<Windows 用户名>"
 rdp_password = "<Windows 登录密码>"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },           # 即时类
@@ -247,7 +247,7 @@ rtoken = "<rapi 令牌>"
 |------|------|---------------|------|
 | GET | `/v1/status` | — | `{"service":"wolplus","online":true,"version":"2.2","devices":2}` |
 | POST | `/v1/wake` | `{"mac":"AA:BB:...","iface":"br-lan"}` | `{"success":true,"action":"wake","mac":"...","message":"etherwake 输出"}` |
-| POST | `/v1/session/create` | `{"ip":"192.168.2.2","user":"myuser","pass":"***","wait":20}` | `{"success":true,"action":"session/create","ip":"...","message":"login attempt started"}` |
+| POST | `/v1/session/create` | `{"ip":"192.168.2.2","user":"<用户名>","pass":"***","wait":20}` | `{"success":true,"action":"session/create","ip":"...","message":"login attempt started"}` |
 | GET | `/v1/session/log?ip=` | — | `{"log":"/tmp/wol-rdp-<ip>.log 末尾 2000 字节"}` |
 
 - `wake`：MAC 必须为 `xx:xx:...` 或 `xx-xx-...`，`iface` 仅允许字母数字 `. -`，非法输入返回 400。

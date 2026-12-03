@@ -97,8 +97,8 @@ Simplified Chinese is shipped inside the ipk (`/usr/lib/lua/luci/i18n/wolplus.zh
 Page → **App API Token** → save any random string, or:
 
 ```bash
-uci set wolplus.main.rtoken='<rapi 令牌>' && uci commit wolplus
-curl -s -H 'Authorization: Bearer <rapi 令牌>' http://127.0.0.1/cgi-bin/rapi/v1/status
+uci set wolplus.main.rtoken='<router-token>' && uci commit wolplus
+curl -s -H 'Authorization: Bearer <router-token>' http://127.0.0.1/cgi-bin/rapi/v1/status
 ```
 
 ### 4.3 PC
@@ -107,7 +107,7 @@ curl -s -H 'Authorization: Bearer <rapi 令牌>' http://127.0.0.1/cgi-bin/rapi/v
 mkdir C:\wol-agent
 # download https://github.com/lymwhen/luci-app-wolplus/releases/latest/download/wol-agent.exe
 Set-Content C:\wol-agent\config.toml 'port = "32249"'
-Add-Content   C:\wol-agent\config.toml 'token = "<wol-agent 令牌>"'
+Add-Content   C:\wol-agent\config.toml 'token = "<agent-token>"'
 
 # nssm from https://nssm.cc/download , elevated shell
 nssm install WolAgent "C:\wol-agent\wol-agent.exe"
@@ -115,7 +115,7 @@ nssm set WolAgent AppDirectory "C:\wol-agent"
 nssm set WolAgent Start SERVICE_AUTO_START
 nssm start WolAgent
 
-curl.exe -s -H "Authorization: Bearer <wol-agent 令牌>" http://127.0.0.1:32249/api/v1/status
+curl.exe -s -H "Authorization: Bearer <agent-token>" http://127.0.0.1:32249/api/v1/status
 ```
 
 Enable Remote Desktop (System Properties → Remote) for the session feature.
@@ -143,9 +143,9 @@ ip = "192.168.2.2"
 interface = "br-lan"
 router_ip = "192.168.2.1"
 agent_port = 32249
-token = "<wol-agent 令牌>"
-rdp_user = "myuser"
-rdp_password = "<Windows 登录密码>"
+token = "<agent-token>"
+rdp_user = "<windows-username>"
+rdp_password = "<windows-password>"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },                # instant
   { name = "Nginx", command = "D:\\tools\\nginx\\nginx.exe", mode = "LONG_RUNNING" },   # service
@@ -157,8 +157,8 @@ commands = [
 name = "Main router"
 ip = "192.168.2.1"
 username = "root"
-password = "admin"
-rtoken = "<rapi 令牌>"
+password = "<openwrt-password>"
+rtoken = "<router-token>"
 ```
 
 | `[[device]]` field (devices.toml, PC page) | Required | Meaning |
@@ -212,7 +212,7 @@ Every endpoint except `/api/v1/status` expects `Authorization: Bearer <token>`; 
 |--------|------|--------------|----------|
 | GET | `/v1/status` | — | `{"service":"wolplus","online":true,"version":"2.2","devices":2}` |
 | POST | `/v1/wake` | `{"mac":"AA:BB:...","iface":"br-lan"}` | `{"success":true,"action":"wake","mac":"...","message":"etherwake output"}` |
-| POST | `/v1/session/create` | `{"ip":"192.168.2.2","user":"myuser","pass":"***","wait":20}` | `{"success":true,"action":"session/create","message":"login attempt started"}` |
+| POST | `/v1/session/create` | `{"ip":"192.168.2.2","user":"<username>","pass":"***","wait":20}` | `{"success":true,"action":"session/create","message":"login attempt started"}` |
 | GET | `/v1/session/log?ip=` | — | `{"log":"last 2000 bytes of /tmp/wol-rdp-<ip>.log"}` |
 
 `session/create` is **asynchronous**: it returns immediately, serialises per host with `flock`,

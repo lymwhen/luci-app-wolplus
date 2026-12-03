@@ -499,7 +499,7 @@ interface = "br-lan"
 router_ip = "192.168.2.1"
 agent_port = 32249
 token = "<与 Agent config.toml 一致的令牌>"
-rdp_user = "myuser"
+rdp_user = "<Windows 用户名>"
 rdp_password = "<密码>"
 ```
 

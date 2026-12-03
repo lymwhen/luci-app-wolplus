@@ -106,7 +106,7 @@ lossy_compression: true, codecs: client_codecs_capabilities(&[]) })`（空配置
 - **Home 版 Windows 无 RDP 服务端**，任何方案都建不了会话。
 - **多用户并发会话与 RDPWrap 实测兼容**（本机 `C:\Program Files\RDP Wrapper`，含 `RDP_CnC.exe`，
   `TermService\Parameters\ServiceDll` 指向 `rdpwrap.dll`）。2026-11-29 压测：一次性账户的 RDP 会话
-  保持 Active 的 40 秒内，`console`(otheruser) 与远端会话**同时 Active 共 27/45 次采样，console 从未
+  保持 Active 的 40 秒内，`console`(<其他用户>) 与远端会话**同时 Active 共 27/45 次采样，console 从未
   变为 Disconnected**。本组件只走标准 RDP 协议：不改 termsrv.dll、不改许可、不写任何注册表，
   因此不会让多会话配置失效。`fSingleSessionPerUser=1` 仅约束"同一用户单会话"，与本功能无关。
   注意 RDPWrap 本身会因 Windows 更新替换 termsrv.dll 而失效，需另行维护 ini，与本组件无关。

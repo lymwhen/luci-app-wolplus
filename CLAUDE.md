@@ -409,3 +409,24 @@ luci-app-wolplus 2.2 — 路由器 luci app（含 rapi 路由器代理）+ 电�
 
 - 默认不执行 `git commit` / `git push` / 发布 Release，改完并本地验证后停下汇报，等用户明确指示
 - 用户对提交 / 推送 / 发布的授权仅对当次操作有效，后续需重新取得
+
+## 安全与脱敏规范（强制，对人与 AI 代理同样生效）
+
+任何代码、文档、示例配置、测试数据、提交信息、Release notes 中**禁止**出现真实凭据与个人标识，包括：
+
+| 类别 | 禁止项 | 文档/测试应使用 |
+|------|--------|-----------------|
+| 用户名 | Windows/Linux 真实登录名，含 `C:\Users\...` 路径中的真名 | 文档 `<用户名>`；测试数据 `myuser` / `otheruser` |
+| 密码 | LuCI、RDP、EasyTier network_secret 等真实口令 | `<OpenWrt 登录密码>`、`<Windows 登录密码>` 类占位符 |
+| MAC 地址 | 真实网卡地址 | `AA:BB:CC:DD:EE:FF` |
+| 域名 | 个人/私有域名 | `example.com` / `example.net`（RFC 2606） |
+| 公网 IP | 个人服务器、路由器 WAN 地址 | `198.51.100.x` / `203.0.113.x`（RFC 5737） |
+| Token/密钥 | agent token、rtoken、API key、私钥 | `<wol-agent 令牌>`、`<rapi 令牌>`、`your-secret-token` |
+
+补充条款：
+
+1. 设备主机名等可识别个人的信息同样脱敏（如 `DESKTOP-EXAMPLE`）；内网示例 IP 可用 `192.168.x.x`。
+2. 路径示例优先 `C:\Users\myuser` / `%USERPROFILE%` / `~`，不写死真实用户目录。
+3. 提交前自查：对 `git diff --cached` 输出做脱敏 grep（真实用户名、主机名、12 位以上随机 token、完整 MAC 均不得命中）。
+4. 发现真实凭据已进公开仓库时处置顺序固定：**①先在设备上轮换真实凭据 → ②修 HEAD 提交 → ③ git filter-repo 清洗全历史 → ④ force push 分支与全部受影响 tag → ⑤通知协作者/清 CI 缓存**。历史清洗不能替代轮换（GitHub GC 滞后、fork 与搜索缓存不受控）。
+5. 本仓库代理指令入口为 `AGENTS.md`（引用本文件）；对读不到 `CLAUDE.md` 的代理工具，本节同样生效。
